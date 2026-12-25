@@ -7,7 +7,6 @@ import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lumin.config.Setting;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -29,7 +28,7 @@ public abstract class Module {
 	private final List<Setting<?>> settings = new ArrayList<>();
 
 	private boolean enabled;
-	private KeyMapping keyMapping;
+	private int keyCode = UNBOUND;
 	private boolean listeningForKey;
 	private int enableCount;
 
@@ -93,32 +92,18 @@ public abstract class Module {
 	}
 
 	// ---------------------------------------------------------------------
-	// Key bindings (backed by vanilla KeyMappings so they appear in the
-	// standard Controls screen and respect vanilla's "no bind while a screen
-	// is open" behaviour).
+	// Key bindings
 	// ---------------------------------------------------------------------
-	public void attachKeyMapping(KeyMapping mapping) {
-		this.keyMapping = mapping;
-	}
-
-	public KeyMapping getKeyMapping() {
-		return keyMapping;
-	}
-
 	public int getKeyCode() {
-		return keyMapping == null ? UNBOUND : keyMapping.key.getValue();
+		return keyCode;
 	}
 
 	public void setKeyCode(int keyCode) {
-		if (keyMapping != null) {
-			keyMapping.key = Input.key(keyCode);
-		}
+		this.keyCode = keyCode <= 0 ? UNBOUND : keyCode;
 	}
 
 	public void clearKeyCode() {
-		if (keyMapping != null) {
-			keyMapping.key = com.mojang.blaze3d.platform.InputConstants.UNKNOWN;
-		}
+		this.keyCode = UNBOUND;
 	}
 
 	public boolean isListeningForKey() {

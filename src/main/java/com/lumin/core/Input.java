@@ -1,16 +1,28 @@
 package com.lumin.core;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 
 /**
- * Key code helpers. Lumin binds modules through vanilla {@code KeyMapping}s, so
- * this class only needs to translate codes for display.
+ * Raw keyboard polling and key-code formatting.
  */
 public final class Input {
 	private Input() {
 	}
 
-	/** Human readable form of a GLFW/SDL key code. */
+	public static boolean isKeyDown(int keyCode) {
+		if (keyCode <= 0) {
+			return false;
+		}
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			return InputConstants.isKeyDown(mc.getWindow(), keyCode);
+		} catch (Throwable throwable) {
+			return false;
+		}
+	}
+
+	/** Human readable form of a key code. */
 	public static String keyName(int keyCode) {
 		if (keyCode <= 0) {
 			return "NONE";

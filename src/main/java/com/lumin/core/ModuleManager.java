@@ -8,8 +8,6 @@ import java.util.Optional;
 import com.lumin.LuminClient;
 import com.lumin.events.Events;
 import com.lumin.events.TickEvent;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 import com.lumin.modules.ModuleRegistry;
@@ -22,6 +20,7 @@ public final class ModuleManager {
 	private static final ModuleManager INSTANCE = new ModuleManager();
 
 	private final List<Module> modules = new ArrayList<>();
+	private final java.util.Set<Module> heldKeys = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private boolean initialised;
 
 	private ModuleManager() {
@@ -43,18 +42,6 @@ public final class ModuleManager {
 		if (modules.stream().anyMatch(existing -> existing.getName().equalsIgnoreCase(module.getName()))) {
 			LuminClient.LOGGER.warn("Skipping duplicate module name '{}'", module.getName());
 			return;
-		}
-
-		try {
-			String translationKey = "key.lumin." + module.getName().toLowerCase().replace(' ', '_');
-			KeyMapping mapping = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-					translationKey,
-					com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
-					com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
-					KeyMapping.Category.MISC));
-			module.attachKeyMapping(mapping);
-		} catch (Throwable throwable) {
-			LuminClient.LOGGER.warn("Could not create a key mapping for module '{}'", module.getName(), throwable);
 		}
 
 		modules.add(module);
@@ -90,13 +77,19 @@ public final class ModuleManager {
 			return;
 		}
 
+		boolean screenOpen = Minecraft.getInstance().gui != null && Minecraft.getInstance().gui.screen() != null;
+
 		for (Module module : modules) {
-			KeyMapping mapping = module.getKeyMapping();
-			if (mapping == null || module.isListeningForKey()) {
+			int keyCode = module.getKeyCode();
+			if (keyCode <= Module.UNBOUND || module.isListeningForKey() || screenOpen) {
+				heldKeys.remove(module);
 				continue;
 			}
-			while (mapping.consumeClick()) {
+			boolean down = Input.isKeyDown(keyCode);
+			if (down && heldKeys.add(module)) {
 				safely(module, module::toggle);
+			} else if (!down) {
+				heldKeys.remove(module);
 			}
 		}
 
