@@ -55,9 +55,11 @@ files were written, and the project is compiled on every push by GitHub Actions.
 Installing: drop the produced `lumin-client-1.0.0.jar` into `.minecraft/mods` next to
 Fabric Loader 0.20.1+ and Fabric API 0.170.0+26.3.
 
-CI (`.github/workflows/build.yml`) builds on JDK 25, validates the Gradle wrapper, uploads
-`build/libs/` as an artifact, and — when a build fails — posts the javac diagnostics as a
-comment on the automation issue so failures are auditable from outside CI.
+CI (`.github/workflows/build.yml`) builds on JDK 25, validates the Gradle wrapper, runs the
+unit test suite (15 tests over settings, serialisation, colour maths and angle helpers) with a
+gate that fails the build if the suite stops executing, uploads `build/libs/` as an artifact,
+and — when a build fails — posts the javac diagnostics as a comment on the automation issue so
+failures are auditable from outside CI.
 
 ---
 

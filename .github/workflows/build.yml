@@ -28,6 +28,16 @@ jobs:
           status=$?
           tail -n 80 build.log
           exit $status
+      - name: verify unit tests executed
+        run: |
+          set -e
+          count=$(grep -h -o 'tests="[0-9]*"' build/test-results/test/*.xml | sed 's/[^0-9]//g' | awk '{s+=$1} END {print s+0}')
+          failures=$(grep -h -o 'failures="[0-9]*"' build/test-results/test/*.xml | sed 's/[^0-9]//g' | awk '{s+=$1} END {print s+0}')
+          echo "Executed ${count} unit tests, ${failures} failures"
+          if [ "${count}" -lt 10 ]; then
+            echo "::error::Expected the Lumin unit test suite to run (found ${count} tests)"
+            exit 1
+          fi
       - name: report compile diagnostics
         if: failure()
         env:
