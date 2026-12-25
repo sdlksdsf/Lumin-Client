@@ -1,0 +1,61 @@
+name: build
+
+on: [pull_request, push, workflow_dispatch]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: |
+          set +e
+          ./gradlew build --stacktrace --console=plain > build.log 2>&1
+          status=$?
+          tail -n 80 build.log
+          exit $status
+      - name: verify unit tests executed
+        run: |
+          set -e
+          count=$(grep -h -o 'tests="[0-9]*"' build/test-results/test/*.xml | sed 's/[^0-9]//g' | awk '{s+=$1} END {print s+0}')
+          failures=$(grep -h -o 'failures="[0-9]*"' build/test-results/test/*.xml | sed 's/[^0-9]//g' | awk '{s+=$1} END {print s+0}')
+          echo "Executed ${count} unit tests, ${failures} failures"
+          if [ "${count}" -lt 10 ]; then
+            echo "::error::Expected the Lumin unit test suite to run (found ${count} tests)"
+            exit 1
+          fi
+      - name: report compile diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "### Build failed"
+            echo ""
+            echo "Run: ${GITHUB_RUN_ID} | Commit: \`${GITHUB_SHA}\`"
+            echo ""
+            echo '```'
+            grep -E -A3 "error:" build.log | head -n 400
+            echo '```'
+          } > report.md
+          gh api "repos/${GITHUB_REPOSITORY}/issues/1/comments" -F body=@report.md > /dev/null
+      - name: capture build artifacts
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Lumin-Client
+          path: build/libs/

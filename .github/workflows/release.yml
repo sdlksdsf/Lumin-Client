@@ -1,0 +1,74 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build --console=plain
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ls -l build/libs
+          MOD_JAR=$(ls build/libs/lumin-client-*.jar | grep -v -- '-sources' | head -n1)
+          test -n "$MOD_JAR"
+          VERSION=$(basename "$MOD_JAR" | sed -e 's/^lumin-client-//' -e 's/\.jar$//')
+          SHA=$(sha256sum "$MOD_JAR" | cut -d' ' -f1)
+          TAG="v${VERSION}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; fi
+
+          {
+            echo "## Lumin Client ${VERSION}"
+            echo ""
+            echo "Client-side Fabric mod for **Minecraft Java Edition 26.3**."
+            echo ""
+            echo "### Requirements"
+            echo "- Minecraft **26.3** (26.3.x)"
+            echo "- Fabric Loader **0.20.1+**"
+            echo "- Fabric API **0.170.0+26.3**"
+            echo "- Java **25**"
+            echo ""
+            echo "### Install"
+            echo "1. Download 'lumin-client-${VERSION}.jar' below."
+            echo "2. Download Fabric API 0.170.0+26.3 from https://modrinth.com/mod/fabric-api/versions"
+            echo "   (or https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.3/fabric-api-0.170.0+26.3.jar )"
+            echo "3. Put both jars in '.minecraft/mods/'."
+            echo "4. Launch the Fabric 26.3 profile."
+            echo ""
+            echo "### Controls"
+            echo "- 'Right Shift' - click GUI"
+            echo "- 'Right Alt' - HUD editor"
+            echo "- '/lumin' (alias '/l') - commands, e.g. '/lumin toggle player esp', '/lumin panic'"
+            echo ""
+            echo "### Notes"
+            echo "ESP and combat modules start disabled. Intended for private worlds and authorised testing."
+            echo ""
+            echo "SHA-256 of the jar: '${SHA}'"
+          } > notes.md
+
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" "$MOD_JAR" \
+            --title "Lumin Client ${VERSION} - Minecraft 26.3" \
+            --notes-file notes.md \
+            --target "${GITHUB_SHA}"
