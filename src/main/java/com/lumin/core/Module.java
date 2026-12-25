@@ -7,18 +7,18 @@ import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lumin.config.Setting;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 /**
  * A self-contained client feature.
  *
- * <p>Every module owns its own settings, enabled state and keybind, and is
- * responsible for its own enable/disable lifecycle. The {@link ModuleManager}
- * drives ticking and guarantees that a failing module cannot take the client
- * down with it.</p>
+ * <p>Every module owns its settings, enabled state, keybind and lifecycle. The
+ * {@link ModuleManager} drives ticking and makes sure a misbehaving module can
+ * never take the whole client down.</p>
  */
 public abstract class Module {
-	/** GLFW key code used for "no key bound". */
+	/** Returned when no key is bound. */
 	public static final int UNBOUND = -1;
 
 	protected final Minecraft mc = Minecraft.getInstance();
@@ -29,9 +29,8 @@ public abstract class Module {
 	private final List<Setting<?>> settings = new ArrayList<>();
 
 	private boolean enabled;
-	private int keyCode = UNBOUND;
+	private KeyMapping keyMapping;
 	private boolean listeningForKey;
-	/** Incremented every enable to let modules reset transient state. */
 	private int enableCount;
 
 	protected Module(String name, String description, Category category) {
@@ -93,12 +92,33 @@ public abstract class Module {
 		setEnabled(!enabled);
 	}
 
+	// ---------------------------------------------------------------------
+	// Key bindings (backed by vanilla KeyMappings so they appear in the
+	// standard Controls screen and respect vanilla's "no bind while a screen
+	// is open" behaviour).
+	// ---------------------------------------------------------------------
+	public void attachKeyMapping(KeyMapping mapping) {
+		this.keyMapping = mapping;
+	}
+
+	public KeyMapping getKeyMapping() {
+		return keyMapping;
+	}
+
 	public int getKeyCode() {
-		return keyCode;
+		return keyMapping == null ? UNBOUND : keyMapping.getKey().getValue();
 	}
 
 	public void setKeyCode(int keyCode) {
-		this.keyCode = keyCode;
+		if (keyMapping != null) {
+			keyMapping.setKey(Input.key(keyCode));
+		}
+	}
+
+	public void clearKeyCode() {
+		if (keyMapping != null) {
+			keyMapping.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+		}
 	}
 
 	public boolean isListeningForKey() {
@@ -109,15 +129,15 @@ public abstract class Module {
 		this.listeningForKey = listeningForKey;
 	}
 
-	/** Called when the module is switched on. */
+	// ---------------------------------------------------------------------
+	// Lifecycle
+	// ---------------------------------------------------------------------
 	protected void onEnable() {
 	}
 
-	/** Called when the module is switched off. */
 	protected void onDisable() {
 	}
 
-	/** Called once per client tick while enabled. */
 	public void onTick() {
 	}
 
@@ -141,7 +161,7 @@ public abstract class Module {
 	public JsonObject toJson() {
 		JsonObject root = new JsonObject();
 		root.addProperty("enabled", enabled);
-		root.addProperty("key", keyCode);
+		root.addProperty("key", getKeyCode());
 		JsonObject settingsJson = new JsonObject();
 		for (Setting<?> setting : settings) {
 			try {
@@ -159,7 +179,7 @@ public abstract class Module {
 			return;
 		}
 		if (root.has("key")) {
-			keyCode = root.get("key").getAsInt();
+			setKeyCode(root.get("key").getAsInt());
 		}
 		if (root.has("settings") && root.get("settings").isJsonObject()) {
 			JsonObject settingsJson = root.getAsJsonObject("settings");
@@ -175,10 +195,13 @@ public abstract class Module {
 			}
 		}
 		if (root.has("enabled")) {
-			// Applied without notifications so loading a config does not spam toasts.
-			this.enabled = root.get("enabled").getAsBoolean();
-			if (this.enabled) {
+			// Applied silently so loading a config never spams toasts.
+			boolean desired = root.get("enabled").getAsBoolean();
+			if (desired) {
+				this.enabled = true;
 				enableCount++;
+			} else {
+				this.enabled = false;
 			}
 		}
 	}
@@ -188,7 +211,7 @@ public abstract class Module {
 		for (Setting<?> setting : settings) {
 			setting.reset();
 		}
-		keyCode = UNBOUND;
+		clearKeyCode();
 		setEnabled(false, true);
 	}
 }

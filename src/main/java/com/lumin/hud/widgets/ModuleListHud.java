@@ -1,0 +1,88 @@
+package com.lumin.hud.widgets;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import com.lumin.core.Category;
+import com.lumin.core.Module;
+import com.lumin.core.ModuleManager;
+import com.lumin.core.Theme;
+import com.lumin.hud.HudModule;
+import com.lumin.render.Render2D;
+
+/**
+ * Classic "array list" of active modules with animated slide-in and category
+ * accent colours.
+ */
+public class ModuleListHud extends HudModule {
+	private final Map<Module, Long> enabledAt = new HashMap<>();
+
+	public ModuleListHud() {
+		super("Module List", "Displays every enabled module", Category.HUD);
+		setAnchor(0.995F, 0.02F);
+		setEnabled(true, true);
+	}
+
+	private List<Module> activeModules() {
+		List<Module> modules = new ArrayList<>();
+		for (Module module : ModuleManager.get().getModules()) {
+			if (module != this && module.isEnabled()) {
+				modules.add(module);
+			}
+		}
+		modules.sort(Comparator.comparingInt((Module module) -> -mc.font.width(label(module)))
+				.thenComparing(Module::getName));
+		return modules;
+	}
+
+	private String label(Module module) {
+		String info = module.getInfo();
+		return info == null || info.isEmpty() ? module.getName() : module.getName() + " " + info;
+	}
+
+	@Override
+	public float width() {
+		int width = 0;
+		for (Module module : activeModules()) {
+			width = Math.max(width, mc.font.width(label(module)));
+		}
+		return width + 10.0F;
+	}
+
+	@Override
+	public float height() {
+		return Math.max(8.0F, activeModules().size() * 10.0F);
+	}
+
+	@Override
+	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
+		List<Module> modules = activeModules();
+		long now = System.currentTimeMillis();
+		for (Module module : modules) {
+			enabledAt.putIfAbsent(module, now);
+		}
+		enabledAt.keySet().removeIf(module -> !module.isEnabled());
+
+		float rowY = y;
+		float width = width();
+		for (Module module : modules) {
+			String label = label(module);
+			float progress = Math.min(1.0F, (now - enabledAt.getOrDefault(module, now)) / 160.0F);
+			float slide = (1.0F - progress) * 18.0F;
+			float rowWidth = mc.font.width(label) + 9.0F;
+			float rowX = x + (width - rowWidth) + slide;
+
+			Render2D.roundedRect(graphics, rowX, rowY, rowWidth, 9.5F, 2.0F, Render2D.scaleAlpha(Theme.PANEL, progress * 0.92F));
+			Render2D.roundedRect(graphics, rowX + rowWidth - 1.6F, rowY + 1.0F, 1.6F, 7.5F, 0.8F,
+					Render2D.scaleAlpha(module.getCategory().getAccentColor(), progress));
+			Render2D.text(graphics, mc.font, label, rowX + 4.0F, rowY + 1.5F,
+					Render2D.scaleAlpha(Theme.TEXT, progress), true);
+			rowY += 10.0F;
+		}
+	}
+}

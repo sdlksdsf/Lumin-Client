@@ -2,26 +2,26 @@ package com.lumin.core;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import com.lumin.LuminClient;
 import com.lumin.events.Events;
 import com.lumin.events.TickEvent;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
+
+import com.lumin.modules.ModuleRegistry;
 
 /**
  * Owns every module instance: registration order, lookups, keybind polling and
- * failure-isolated ticking.
+ * failure isolated ticking.
  */
 public final class ModuleManager {
 	private static final ModuleManager INSTANCE = new ModuleManager();
 
 	private final List<Module> modules = new ArrayList<>();
-	private final Set<Module> heldKeys = new HashSet<>();
 	private boolean initialised;
 
 	private ModuleManager() {
@@ -31,11 +31,32 @@ public final class ModuleManager {
 		return INSTANCE;
 	}
 
+	/** Registers every built-in module. Called once from the client entrypoint. */
+	public void bootstrap() {
+		ModuleRegistry.registerAll(this);
+		modules.sort(Comparator.comparing(Module::getCategory).thenComparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
+		initialised = true;
+		LuminClient.LOGGER.info("Registered {} modules", modules.size());
+	}
+
 	public void register(Module module) {
 		if (modules.stream().anyMatch(existing -> existing.getName().equalsIgnoreCase(module.getName()))) {
 			LuminClient.LOGGER.warn("Skipping duplicate module name '{}'", module.getName());
 			return;
 		}
+
+		try {
+			String translationKey = "key.lumin." + module.getName().toLowerCase().replace(' ', '_');
+			KeyMapping mapping = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+					translationKey,
+					com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+					com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
+					KeyMapping.Category.MISC));
+			module.attachKeyMapping(mapping);
+		} catch (Throwable throwable) {
+			LuminClient.LOGGER.warn("Could not create a key mapping for module '{}'", module.getName(), throwable);
+		}
+
 		modules.add(module);
 	}
 
@@ -43,12 +64,6 @@ public final class ModuleManager {
 		for (Module module : additions) {
 			register(module);
 		}
-	}
-
-	public void finishRegistration() {
-		modules.sort(Comparator.comparing(Module::getCategory).thenComparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
-		initialised = true;
-		LuminClient.LOGGER.info("Registered {} modules", modules.size());
 	}
 
 	public List<Module> getModules() {
@@ -74,23 +89,14 @@ public final class ModuleManager {
 		if (!initialised) {
 			return;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		boolean screenOpen = mc.screen != null;
 
 		for (Module module : modules) {
-			if (module.isListeningForKey()) {
+			KeyMapping mapping = module.getKeyMapping();
+			if (mapping == null || module.isListeningForKey()) {
 				continue;
 			}
-			int key = module.getKeyCode();
-			if (key <= Module.UNBOUND || screenOpen) {
-				heldKeys.remove(module);
-				continue;
-			}
-			boolean down = Input.isKeyDown(key);
-			if (down && heldKeys.add(module)) {
+			while (mapping.consumeClick()) {
 				safely(module, module::toggle);
-			} else if (!down) {
-				heldKeys.remove(module);
 			}
 		}
 
@@ -112,12 +118,7 @@ public final class ModuleManager {
 		}
 	}
 
-	/** Close the current screen, used by the click GUI hotkey. */
-	public static void closeScreen() {
-		Minecraft mc = Minecraft.getInstance();
-		Screen screen = mc.screen;
-		if (screen != null) {
-			screen.onClose();
-		}
+	public static Minecraft mc() {
+		return Minecraft.getInstance();
 	}
 }

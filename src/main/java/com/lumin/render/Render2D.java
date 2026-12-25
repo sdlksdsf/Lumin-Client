@@ -134,6 +134,20 @@ public final class Render2D {
 		text(graphics, font, text, right - font.width(text), y, color, shadow);
 	}
 
+
+	/** Draws text with a horizontal colour gradient, one glyph at a time. */
+	public static void gradientText(GuiGraphicsExtractor graphics, Font font, String text, float x, float y,
+			int from, int to, boolean shadow) {
+		float total = Math.max(1, font.width(text));
+		float cursor = x;
+		for (int i = 0; i < text.length(); i++) {
+			String glyph = String.valueOf(text.charAt(i));
+			float t = (cursor - x) / total;
+			graphics.text(font, glyph, Math.round(cursor), Math.round(y), com.lumin.core.Theme.mix(from, to, t), shadow);
+			cursor += font.width(glyph);
+		}
+	}
+
 	public static int scaleAlpha(int color, float alpha) {
 		int a = Math.round(((color >>> 24) & 0xFF) * Math.max(0.0F, Math.min(1.0F, alpha)));
 		return (a << 24) | (color & 0x00FFFFFF);
