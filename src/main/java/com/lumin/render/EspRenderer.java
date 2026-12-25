@@ -9,31 +9,30 @@ import com.lumin.core.Theme;
 /**
  * World-space ESP drawing on top of the {@link Camera} projection.
  *
- * <p>Geometry is projected manually and rasterised through the GUI layer, which
- * keeps ESP independent of Minecraft's internal render pipeline (and therefore
- * stable across snapshots).</p>
+ * <p>Design constraints, in order of importance:</p>
+ * <ol>
+ *     <li><b>Never stall the frame.</b> Every primitive charges a
+ *     {@link RenderBudget}; a box is ~13 draw calls and a line is exactly one.</li>
+ *     <li><b>No per-pixel rasterisation.</b> Boxes are drawn as a single silhouette
+ *     fill plus twelve projected edges instead of scanline-filled faces.</li>
+ *     <li><b>No per-frame allocation.</b> Projection, corner and buffer state is
+ *     reused across frames and entities.</li>
+ * </ol>
  */
 public final class EspRenderer {
 	private static final Camera.ProjectedPoint POINT = new Camera.ProjectedPoint();
 	private static final Camera.ProjectedPoint[] POINTS = new Camera.ProjectedPoint[8];
+	private static final double[][] CORNERS = new double[8][3];
+	private static final double[][] SCREEN = new double[8][3];
+	private static final boolean[] VISIBLE = new boolean[8];
+	private static final double[] SILHOUETTE = new double[4];
+	private static final double[] TMP_SILHOUETTE = new double[4];
 
 	static {
 		for (int i = 0; i < POINTS.length; i++) {
 			POINTS[i] = new Camera.ProjectedPoint();
 		}
 	}
-	private static final double[][] CORNERS = new double[8][3];
-	private static final double[][] SCREEN = new double[8][3];
-
-	// Faces of a box, as indices into CORNERS.
-	private static final int[][] FACES = {
-			{0, 1, 2, 3}, // -Y
-			{4, 5, 6, 7}, // +Y
-			{0, 1, 5, 4}, // -Z
-			{3, 2, 6, 7}, // +Z
-			{0, 3, 7, 4}, // -X
-			{1, 2, 6, 5}  // +X
-	};
 
 	private EspRenderer() {
 	}
@@ -42,16 +41,16 @@ public final class EspRenderer {
 		return Camera.get();
 	}
 
-	/** Projects a world point; returns null when it is behind the camera. */
+	/** Projects a world point into the shared holder; check {@code visible} first. */
 	public static Camera.ProjectedPoint project(double x, double y, double z) {
 		return camera().project(x, y, z, POINT);
 	}
 
 	/**
-	 * Screen-space silhouette of an AABB as {minX, minY, maxX, maxY}, or
-	 * {@code null} when the whole box is behind the camera.
+	 * Screen-space silhouette of an AABB as {minX, minY, maxX, maxY} written into
+	 * {@code out}, or {@code null} when the box is entirely behind the camera.
 	 */
-	public static double[] silhouette(AABB box) {
+	public static double[] silhouetteInto(AABB box, double[] out) {
 		double minX = Double.MAX_VALUE;
 		double minY = Double.MAX_VALUE;
 		double maxX = -Double.MAX_VALUE;
@@ -71,12 +70,22 @@ public final class EspRenderer {
 			maxX = Math.max(maxX, point.x);
 			maxY = Math.max(maxY, point.y);
 		}
-		return any ? new double[] {minX, minY, maxX, maxY} : null;
+		if (!any) {
+			return null;
+		}
+		out[0] = minX;
+		out[1] = minY;
+		out[2] = maxX;
+		out[3] = maxY;
+		return out;
 	}
 
-	/** Axis aligned 2D box from the projected silhouette of an AABB. */
+	/** Axis aligned 2D box (silhouette) with outline: 5 draw calls. */
 	public static boolean box2D(GuiGraphicsExtractor graphics, AABB box, int fillColor, int outlineColor, float thickness) {
-		double[] bounds = silhouette(box);
+		if (!RenderBudget.take(6)) {
+			return false;
+		}
+		double[] bounds = silhouetteInto(box, SILHOUETTE);
 		if (bounds == null) {
 			return false;
 		}
@@ -87,131 +96,95 @@ public final class EspRenderer {
 		return true;
 	}
 
-	/** Soft halo behind a box, drawn as concentric fading rings. */
-	public static void glow(GuiGraphicsExtractor graphics, AABB box, int color, float spread) {
-		double[] bounds = silhouette(box);
-		if (bounds == null) {
+	/**
+	 * Perspective box: one silhouette fill plus the twelve projected edges.
+	 *
+	 * <p>Edges are drawn only when both endpoints are in front of the camera, so a
+	 * box that is half behind you degrades instead of producing garbage geometry.</p>
+	 */
+	public static void box3D(GuiGraphicsExtractor graphics, AABB box, int fillColor, int outlineColor, float thickness) {
+		if (!RenderBudget.take(20)) {
 			return;
 		}
-		for (int ring = 3; ring >= 1; ring--) {
-			float expansion = spread * ring;
-			float alpha = 0.20F / ring;
-			Render2D.roundedOutline(graphics,
-					(float) bounds[0] - expansion, (float) bounds[1] - expansion,
-					(float) (bounds[2] - bounds[0]) + expansion * 2.0F,
-					(float) (bounds[3] - bounds[1]) + expansion * 2.0F,
-					3.0F, Render2D.scaleAlpha(color, alpha), 1.0F);
-		}
-	}
-
-	/** Perspective-correct 3D box: translucent faces sorted back to front. */
-	public static void box3D(GuiGraphicsExtractor graphics, AABB box, int fillColor, int outlineColor, float thickness) {
 		prepareCorners(box);
-		boolean[] visible = new boolean[8];
 		int visibleCount = 0;
+		double minX = Double.MAX_VALUE;
+		double minY = Double.MAX_VALUE;
+		double maxX = -Double.MAX_VALUE;
+		double maxY = -Double.MAX_VALUE;
+
 		for (int i = 0; i < 8; i++) {
-			Camera.ProjectedPoint point = camera().project(CORNERS[i][0], CORNERS[i][1], CORNERS[i][2], POINT);
-			visible[i] = point.visible;
+			Camera.ProjectedPoint point = camera().project(CORNERS[i][0], CORNERS[i][1], CORNERS[i][2], POINTS[i]);
+			VISIBLE[i] = point.visible;
 			SCREEN[i][0] = point.x;
 			SCREEN[i][1] = point.y;
 			SCREEN[i][2] = point.depth;
 			if (point.visible) {
 				visibleCount++;
+				minX = Math.min(minX, point.x);
+				minY = Math.min(minY, point.y);
+				maxX = Math.max(maxX, point.x);
+				maxY = Math.max(maxY, point.y);
 			}
 		}
 		if (visibleCount == 0) {
 			return;
 		}
 
-		int[] order = {0, 1, 2, 3, 4, 5};
-		double[] depths = new double[6];
-		for (int face = 0; face < 6; face++) {
-			double depth = 0.0D;
-			for (int corner : FACES[face]) {
-				depth += SCREEN[corner][2];
-			}
-			depths[face] = depth / 4.0D;
-		}
-		// Simple insertion sort, far faces first.
-		for (int i = 0; i < order.length; i++) {
-			for (int j = i + 1; j < order.length; j++) {
-				if (depths[order[j]] > depths[order[i]]) {
-					int tmp = order[i];
-					order[i] = order[j];
-					order[j] = tmp;
-				}
-			}
+		if (((fillColor >>> 24) & 0xFF) != 0) {
+			Render2D.rect(graphics, (float) minX, (float) minY, (float) (maxX - minX), (float) (maxY - minY), fillColor);
 		}
 
-		for (int faceIndex : order) {
-			int[] face = FACES[faceIndex];
-			boolean allVisible = true;
-			for (int corner : face) {
-				if (!visible[corner]) {
-					allVisible = false;
-					break;
-				}
-			}
-			if (!allVisible) {
-				continue;
-			}
-			quad(graphics, face, fillColor);
-			// Face edges
-			for (int i = 0; i < 4; i++) {
-				int a = face[i];
-				int b = face[(i + 1) % 4];
-				Render2D.line(graphics, (float) SCREEN[a][0], (float) SCREEN[a][1], (float) SCREEN[b][0], (float) SCREEN[b][1], outlineColor, thickness);
-			}
-		}
-	}
-
-	/** Quad rasterised as two triangles approximated by scanlines. */
-	private static void quad(GuiGraphicsExtractor graphics, int[] indices, int color) {
-		float[] xs = new float[4];
-		float[] ys = new float[4];
-		for (int i = 0; i < 4; i++) {
-			xs[i] = (float) SCREEN[indices[i]][0];
-			ys[i] = (float) SCREEN[indices[i]][1];
-		}
-		float minY = Math.min(Math.min(ys[0], ys[1]), Math.min(ys[2], ys[3]));
-		float maxY = Math.max(Math.max(ys[0], ys[1]), Math.max(ys[2], ys[3]));
-		int rows = Math.min(512, Math.round(maxY - minY));
-		if (rows <= 0) {
+		if (((outlineColor >>> 24) & 0xFF) == 0) {
 			return;
 		}
-		for (int row = 0; row < rows; row++) {
-			float y = minY + (maxY - minY) * (row + 0.5F) / rows;
-			float left = Float.MAX_VALUE;
-			float right = -Float.MAX_VALUE;
-			for (int i = 0; i < 4; i++) {
-				int j = (i + 1) % 4;
-				float y1 = ys[i];
-				float y2 = ys[j];
-				if ((y >= y1 && y <= y2) || (y >= y2 && y <= y1)) {
-					float t = Math.abs(y2 - y1) < 1.0E-4F ? 0.0F : (y - y1) / (y2 - y1);
-					float x = xs[i] + (xs[j] - xs[i]) * t;
-					left = Math.min(left, x);
-					right = Math.max(right, x);
+		for (int corner = 0; corner < 8; corner++) {
+			for (int bit = 1; bit <= 4; bit <<= 1) {
+				if ((corner & bit) != 0) {
+					continue;
 				}
-			}
-			if (right > left) {
-				graphics.fill(Math.round(left), Math.round(y), Math.round(right), Math.round(y) + 1, color);
+				int other = corner | bit;
+				if (!VISIBLE[corner] || !VISIBLE[other]) {
+					continue;
+				}
+				Render2D.line(graphics, (float) SCREEN[corner][0], (float) SCREEN[corner][1],
+						(float) SCREEN[other][0], (float) SCREEN[other][1], outlineColor, thickness);
 			}
 		}
 	}
 
 	private static void prepareCorners(AABB box) {
-		int index = 0;
 		for (int i = 0; i < 8; i++) {
-			CORNERS[index][0] = (i & 1) == 0 ? box.minX : box.maxX;
-			CORNERS[index][1] = (i & 2) == 0 ? box.minY : box.maxY;
-			CORNERS[index][2] = (i & 4) == 0 ? box.minZ : box.maxZ;
-			index++;
+			CORNERS[i][0] = (i & 1) == 0 ? box.minX : box.maxX;
+			CORNERS[i][1] = (i & 2) == 0 ? box.minY : box.maxY;
+			CORNERS[i][2] = (i & 4) == 0 ? box.minZ : box.maxZ;
+		}
+	}
+
+	/** Soft halo behind a box: three fading rings. */
+	public static void glow(GuiGraphicsExtractor graphics, AABB box, int color, float spread) {
+		if (!RenderBudget.take(14)) {
+			return;
+		}
+		double[] bounds = silhouetteInto(box, TMP_SILHOUETTE);
+		if (bounds == null) {
+			return;
+		}
+		float width = (float) (bounds[2] - bounds[0]);
+		float height = (float) (bounds[3] - bounds[1]);
+		for (int ring = 3; ring >= 1; ring--) {
+			float expansion = spread * ring;
+			Render2D.outline(graphics, (float) bounds[0] - expansion, (float) bounds[1] - expansion,
+					width + expansion * 2.0F, height + expansion * 2.0F,
+					Render2D.scaleAlpha(color, 0.22F / ring), 1.0F);
 		}
 	}
 
 	public static void tracer(GuiGraphicsExtractor graphics, double worldX, double worldY, double worldZ,
 			float originX, float originY, int color, float thickness) {
+		if (!RenderBudget.take(2)) {
+			return;
+		}
 		Camera.ProjectedPoint point = camera().project(worldX, worldY, worldZ, POINT);
 		if (!point.visible) {
 			return;
@@ -221,12 +194,14 @@ public final class EspRenderer {
 
 	public static void lineToScreen(GuiGraphicsExtractor graphics, double x1, double y1, double z1,
 			double x2, double y2, double z2, int color, float thickness) {
+		if (!RenderBudget.take(2)) {
+			return;
+		}
 		Camera.ProjectedPoint a = camera().project(x1, y1, z1, POINTS[0]);
 		Camera.ProjectedPoint b = camera().project(x2, y2, z2, POINTS[1]);
 		if (!a.visible && !b.visible) {
 			return;
 		}
-		// Clip the segment against the near plane when only one end is visible.
 		if (!a.visible) {
 			double t = (0.06D - a.depth) / (b.depth - a.depth);
 			a.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0.06D, true);
@@ -240,6 +215,9 @@ public final class EspRenderer {
 	/** Name tag with a translucent backdrop, anchored above a projected point. */
 	public static void tag(GuiGraphicsExtractor graphics, Font font, String text, double worldX, double worldY, double worldZ,
 			int textColor, int background, float scale) {
+		if (!RenderBudget.take(3)) {
+			return;
+		}
 		Camera.ProjectedPoint point = camera().project(worldX, worldY, worldZ, POINT);
 		if (!point.visible) {
 			return;
@@ -257,6 +235,9 @@ public final class EspRenderer {
 
 	/** Vertical health bar drawn next to an ESP box. */
 	public static void healthBar(GuiGraphicsExtractor graphics, float x, float y, float height, float ratio, float width) {
+		if (!RenderBudget.take(20)) {
+			return;
+		}
 		Render2D.rect(graphics, x, y, width, height, 0xB0000000);
 		float filled = height * Math.max(0.0F, Math.min(1.0F, ratio));
 		Render2D.gradientV(graphics, x, y + height - filled, width, filled, Theme.SUCCESS, Theme.DANGER);
@@ -265,10 +246,13 @@ public final class EspRenderer {
 
 	/** Off-screen arrow pointing towards a world position. */
 	public static void offscreenArrow(GuiGraphicsExtractor graphics, double worldX, double worldY, double worldZ, int color) {
+		if (!RenderBudget.take(10)) {
+			return;
+		}
 		Camera camera = camera();
 		int width = camera.screenWidth();
 		int height = camera.screenHeight();
-		Camera.ProjectedPoint point = camera.project(worldX, worldY, worldZ, new Camera.ProjectedPoint());
+		Camera.ProjectedPoint point = camera.project(worldX, worldY, worldZ, POINTS[0]);
 
 		double centerX = width / 2.0D;
 		double centerY = height / 2.0D;
@@ -283,11 +267,8 @@ public final class EspRenderer {
 				return;
 			}
 		} else {
-			// Behind the camera: point away using the relative direction.
-			double relX = worldX - camera.eyeX();
-			double relZ = worldZ - camera.eyeZ();
-			dx = relX;
-			dy = relZ;
+			dx = worldX - camera.eyeX();
+			dy = worldZ - camera.eyeZ();
 		}
 
 		double length = Math.hypot(dx, dy);
@@ -298,11 +279,10 @@ public final class EspRenderer {
 		dy /= length;
 
 		double radius = Math.min(width, height) * 0.32D;
-		double clampedX = centerX + dx * radius;
-		double clampedY = centerY + dy * radius;
+		float arrowX = (float) (centerX + dx * radius);
+		float arrowY = (float) (centerY + dy * radius);
 
-		float size = 6.0F;
-		Render2D.circle(graphics, (float) clampedX, (float) clampedY, size, color);
-		Render2D.circle(graphics, (float) clampedX, (float) clampedY, size * 0.55F, 0xFF101018);
+		Render2D.circle(graphics, arrowX, arrowY, 6.0F, color);
+		Render2D.circle(graphics, arrowX, arrowY, 3.4F, 0xFF101018);
 	}
 }

@@ -15,7 +15,6 @@ public class WatermarkHud extends HudModule {
 	public WatermarkHud() {
 		super("Watermark", "Lumin wordmark and build information", Category.HUD);
 		setAnchor(0.008F, 0.008F);
-		setEnabled(true, true);
 	}
 
 	@Override

@@ -28,8 +28,11 @@ import com.lumin.utils.Notifications;
 public final class HudManager {
 	private static final HudManager INSTANCE = new HudManager();
 
+	private record OverlayEntry(com.lumin.core.Module module, WorldOverlay overlay) {
+	}
+
 	private final List<HudModule> widgets = new ArrayList<>();
-	private final List<WorldOverlay> overlays = new ArrayList<>();
+	private final List<OverlayEntry> overlays = new ArrayList<>();
 	private boolean registered;
 
 	private HudManager() {
@@ -80,10 +83,14 @@ public final class HudManager {
 		}
 	}
 
-	/** Registers a module that draws in the world-space layer. */
-	public void addOverlay(WorldOverlay overlay) {
-		if (!overlays.contains(overlay)) {
-			overlays.add(overlay);
+	/**
+	 * Registers a module that draws in the world-space layer. The module's enabled
+	 * state is consulted every frame, so a disabled overlay costs nothing.
+	 */
+	public void addOverlay(com.lumin.core.Module module, WorldOverlay overlay) {
+		boolean present = overlays.stream().anyMatch(entry -> entry.overlay() == overlay);
+		if (!present) {
+			overlays.add(new OverlayEntry(module, overlay));
 		}
 	}
 
@@ -96,15 +103,33 @@ public final class HudManager {
 		if (mc.player == null || mc.level == null || !LuminClient.isInitialised()) {
 			return;
 		}
+
+		boolean anyEnabled = false;
+		for (OverlayEntry entry : overlays) {
+			if (entry.module().isEnabled()) {
+				anyEnabled = true;
+				break;
+			}
+		}
+		if (!anyEnabled) {
+			// Nothing to draw: skip the camera snapshot and the whole pass.
+			return;
+		}
+
 		com.lumin.render.Camera.get().update(mc, delta);
 		if (!com.lumin.render.Camera.get().isValid()) {
 			return;
 		}
-		for (WorldOverlay overlay : overlays) {
+
+		com.lumin.render.RenderBudget.beginFrame();
+		for (OverlayEntry entry : overlays) {
+			if (!entry.module().isEnabled() || com.lumin.render.RenderBudget.isExhausted()) {
+				continue;
+			}
 			try {
-				overlay.renderWorld(graphics, delta);
+				entry.overlay().renderWorld(graphics, delta);
 			} catch (Throwable throwable) {
-				LuminClient.LOGGER.error("World overlay failed", throwable);
+				LuminClient.LOGGER.error("World overlay '{}' failed", entry.module().getName(), throwable);
 			}
 		}
 	}
@@ -132,7 +157,9 @@ public final class HudManager {
 			}
 		}
 
-		renderToasts(graphics, width, height);
+		if (!Notifications.active().isEmpty()) {
+			renderToasts(graphics, width, height);
+		}
 	}
 
 	private void renderToasts(GuiGraphicsExtractor graphics, int width, int height) {

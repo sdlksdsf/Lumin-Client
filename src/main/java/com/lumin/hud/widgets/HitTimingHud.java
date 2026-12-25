@@ -15,7 +15,6 @@ public class HitTimingHud extends HudModule {
 		super("Hit Timing", "Attack cooldown indicator around the crosshair", Category.COMBAT);
 		setAnchor(0.5F, 0.5F);
 		setEditorVisible(false);
-		setEnabled(true, true);
 	}
 
 	private float cooldown() {

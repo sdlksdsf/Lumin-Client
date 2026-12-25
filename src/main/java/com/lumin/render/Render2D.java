@@ -11,6 +11,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * never touch the (very version specific) world render pipeline.</p>
  */
 public final class Render2D {
+	/** Gradient band count; gradients are visual polish, not a per-pixel job. */
+	private static final int MAX_GRADIENT_BANDS = 16;
+	/** Rounded corners and circles are banded, never per-pixel. */
+	private static final int MAX_CORNER_ROWS = 12;
+	private static final int MAX_CIRCLE_BANDS = 24;
+
 	private Render2D() {
 	}
 
@@ -40,11 +46,14 @@ public final class Render2D {
 		if (width <= 0.0F || height <= 0.0F) {
 			return;
 		}
-		int steps = Math.max(1, Math.round(height));
+		int steps = Math.max(1, Math.min(MAX_GRADIENT_BANDS, Math.round(height)));
+		float bandHeight = height / steps;
 		for (int i = 0; i < steps; i++) {
 			float t = steps == 1 ? 0.0F : i / (float) (steps - 1);
 			int color = com.lumin.core.Theme.mix(top, bottom, t);
-			graphics.fill(Math.round(x), Math.round(y) + i, Math.round(x + width), Math.round(y) + i + 1, color);
+			float bandY = y + bandHeight * i;
+			graphics.fill(Math.round(x), Math.round(bandY), Math.round(x + width),
+					Math.round(bandY + bandHeight + 0.5F), color);
 		}
 	}
 
@@ -52,11 +61,14 @@ public final class Render2D {
 		if (width <= 0.0F || height <= 0.0F) {
 			return;
 		}
-		int steps = Math.max(1, Math.round(width));
+		int steps = Math.max(1, Math.min(MAX_GRADIENT_BANDS, Math.round(width)));
+		float bandWidth = width / steps;
 		for (int i = 0; i < steps; i++) {
 			float t = steps == 1 ? 0.0F : i / (float) (steps - 1);
 			int color = com.lumin.core.Theme.mix(left, right, t);
-			graphics.fill(Math.round(x) + i, Math.round(y), Math.round(x) + i + 1, Math.round(y + height), color);
+			float bandX = x + bandWidth * i;
+			graphics.fill(Math.round(bandX), Math.round(y), Math.round(bandX + bandWidth + 0.5F),
+					Math.round(y + height), color);
 		}
 	}
 
@@ -70,10 +82,15 @@ public final class Render2D {
 		rect(graphics, x + r, y, width - r * 2.0F, height, color);
 		rect(graphics, x, y + r, r, height - r * 2.0F, color);
 		rect(graphics, x + width - r, y + r, r, height - r * 2.0F, color);
-		for (int i = 0; i < Math.round(r); i++) {
-			float dy = r - i - 0.5F;
+		int rows = Math.min(MAX_CORNER_ROWS, Math.max(1, Math.round(r)));
+		float rowHeight = r / rows;
+		for (int i = 0; i < rows; i++) {
+			float dy = r - rowHeight * (i + 0.5F);
 			float inset = r - (float) Math.sqrt(Math.max(0.0F, r * r - dy * dy));
-			graphics.fill(Math.round(x + inset), Math.round(y + i), Math.round(x + width - inset), Math.round(y + i + 1), color);
+			float top = y + rowHeight * i;
+			float bottom = y + height - rowHeight * (i + 1);
+			graphics.fill(Math.round(x + inset), Math.round(top), Math.round(x + width - inset), Math.round(top + rowHeight + 0.5F), color);
+			graphics.fill(Math.round(x + inset), Math.round(bottom), Math.round(x + width - inset), Math.round(bottom + rowHeight + 0.5F), color);
 		}
 	}
 
@@ -90,31 +107,32 @@ public final class Render2D {
 	public static void line(GuiGraphicsExtractor graphics, float x1, float y1, float x2, float y2, int color, float thickness) {
 		float dx = x2 - x1;
 		float dy = y2 - y1;
-		float thicknessValue = Math.max(1.0F, thickness);
-		if (Math.abs(dx) >= Math.abs(dy)) {
-			int steps = Math.max(1, Math.round(Math.abs(dx)));
-			for (int i = 0; i <= steps; i++) {
-				float t = i / (float) steps;
-				float px = x1 + dx * t;
-				float py = y1 + dy * t;
-				rect(graphics, px, py - thicknessValue / 2.0F, 1.0F, thicknessValue, color);
-			}
-		} else {
-			int steps = Math.max(1, Math.round(Math.abs(dy)));
-			for (int i = 0; i <= steps; i++) {
-				float t = i / (float) steps;
-				float px = x1 + dx * t;
-				float py = y1 + dy * t;
-				rect(graphics, px - thicknessValue / 2.0F, py, thicknessValue, 1.0F, color);
-			}
+		float length = (float) Math.hypot(dx, dy);
+		float half = Math.max(0.5F, thickness / 2.0F);
+		if (length < 0.5F) {
+			rect(graphics, x1 - half, y1 - half, half * 2.0F, half * 2.0F, color);
+			return;
 		}
+		float angle = (float) Math.atan2(dy, dx);
+		float startX = Math.round(x1);
+		float startY = Math.round(y1);
+		// One rotated quad per line: keeps ESP cheap even with long tracers.
+		graphics.pose().pushMatrix();
+		graphics.pose().rotateAbout(angle, startX, startY);
+		graphics.fill(Math.round(startX), Math.round(startY - half),
+				Math.round(startX + length), Math.round(startY + half), color);
+		graphics.pose().popMatrix();
 	}
 
 	public static void circle(GuiGraphicsExtractor graphics, float centerX, float centerY, float radius, int color) {
-		int r = Math.round(radius);
-		for (int dy = -r; dy <= r; dy++) {
+		int bands = Math.max(1, Math.min(MAX_CIRCLE_BANDS, Math.round(radius)));
+		float band = (radius * 2.0F) / bands;
+		for (int i = 0; i < bands; i++) {
+			float dy = -radius + band * (i + 0.5F);
 			float span = (float) Math.sqrt(Math.max(0.0F, radius * radius - dy * dy));
-			graphics.fill(Math.round(centerX - span), Math.round(centerY + dy), Math.round(centerX + span), Math.round(centerY + dy + 1), color);
+			float bandY = centerY + dy - band / 2.0F;
+			graphics.fill(Math.round(centerX - span), Math.round(bandY),
+					Math.round(centerX + span), Math.round(bandY + band + 0.5F), color);
 		}
 	}
 

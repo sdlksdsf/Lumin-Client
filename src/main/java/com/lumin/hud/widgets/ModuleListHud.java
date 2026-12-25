@@ -21,23 +21,33 @@ import com.lumin.render.Render2D;
  */
 public class ModuleListHud extends HudModule {
 	private final Map<Module, Long> enabledAt = new HashMap<>();
+	private List<Module> cache = List.of();
+	private int cacheTick = Integer.MIN_VALUE;
 
 	public ModuleListHud() {
 		super("Module List", "Displays every enabled module", Category.HUD);
 		setAnchor(0.995F, 0.02F);
-		setEnabled(true, true);
 	}
 
+	/**
+	 * Filtering, label building and sorting cost real time, so the list is
+	 * rebuilt on tick and every query (width, height, render) reuses it.
+	 */
 	private List<Module> activeModules() {
-		List<Module> modules = new ArrayList<>();
-		for (Module module : ModuleManager.get().getModules()) {
-			if (module != this && module.isEnabled()) {
-				modules.add(module);
+		int tick = mc.player == null ? 0 : mc.player.tickCount;
+		if (tick != cacheTick) {
+			cacheTick = tick;
+			List<Module> modules = new ArrayList<>();
+			for (Module module : ModuleManager.get().getModules()) {
+				if (module != this && module.isEnabled() && !(module instanceof HudModule)) {
+					modules.add(module);
+				}
 			}
+			modules.sort(Comparator.comparingInt((Module module) -> -mc.font.width(label(module)))
+					.thenComparing(Module::getName));
+			cache = modules;
 		}
-		modules.sort(Comparator.comparingInt((Module module) -> -mc.font.width(label(module)))
-				.thenComparing(Module::getName));
-		return modules;
+		return cache;
 	}
 
 	private String label(Module module) {

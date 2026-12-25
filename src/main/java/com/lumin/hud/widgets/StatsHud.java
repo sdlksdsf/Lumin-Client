@@ -15,7 +15,6 @@ public class StatsHud extends HudModule {
 	public StatsHud() {
 		super("Stats", "FPS, ping and entity counters", Category.HUD);
 		setAnchor(0.008F, 0.02F);
-		setEnabled(true, true);
 	}
 
 	private int ping() {

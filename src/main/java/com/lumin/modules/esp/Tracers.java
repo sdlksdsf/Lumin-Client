@@ -16,6 +16,7 @@ import com.lumin.core.Module;
 import com.lumin.core.Theme;
 import com.lumin.hud.WorldOverlay;
 import com.lumin.render.EspRenderer;
+import com.lumin.render.RenderBudget;
 import com.lumin.utils.EntityUtil;
 
 /**
@@ -51,7 +52,12 @@ public class Tracers extends Module implements WorldOverlay {
 		float originX = graphics.guiWidth() / 2.0F;
 		float originY = origin.getValue() == Origin.CROSSHAIR ? graphics.guiHeight() / 2.0F : graphics.guiHeight() - 40.0F;
 
+		int drawn = 0;
+		int cap = RenderBudget.getEntityCap();
 		for (Entity entity : mc.level.entitiesForRendering()) {
+			if (RenderBudget.isExhausted() || drawn >= cap) {
+				return;
+			}
 			if (entity == mc.player || !entity.isAlive()) {
 				continue;
 			}
@@ -83,6 +89,7 @@ public class Tracers extends Module implements WorldOverlay {
 
 			EspRenderer.tracer(graphics, entity.getX(), entity.getY() + entity.getBbHeight() / 2.0D, entity.getZ(),
 					originX, originY, color, thickness.getValue().floatValue());
+			drawn++;
 		}
 	}
 }

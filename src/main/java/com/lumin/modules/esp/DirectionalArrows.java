@@ -10,6 +10,7 @@ import com.lumin.core.Theme;
 import com.lumin.core.Module;
 import com.lumin.hud.WorldOverlay;
 import com.lumin.render.EspRenderer;
+import com.lumin.render.RenderBudget;
 import com.lumin.utils.EntityUtil;
 
 /**
@@ -28,7 +29,12 @@ public class DirectionalArrows extends Module implements WorldOverlay {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
+		int drawn = 0;
+		int cap = Math.min(32, RenderBudget.getEntityCap());
 		for (Player player : mc.level.players()) {
+			if (RenderBudget.isExhausted() || drawn >= cap) {
+				return;
+			}
 			if (player == mc.player || !player.isAlive()) {
 				continue;
 			}
@@ -41,6 +47,7 @@ public class DirectionalArrows extends Module implements WorldOverlay {
 			}
 			int color = EntityUtil.isFriend(player) ? Theme.CYAN : Theme.DANGER;
 			EspRenderer.offscreenArrow(graphics, player.getX(), player.getY() + player.getBbHeight() * 0.75D, player.getZ(), color);
+			drawn++;
 		}
 	}
 }

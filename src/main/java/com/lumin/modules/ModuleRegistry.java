@@ -29,6 +29,7 @@ import com.lumin.modules.esp.ItemEsp;
 import com.lumin.modules.esp.PlayerEsp;
 import com.lumin.modules.esp.StorageEsp;
 import com.lumin.modules.esp.Tracers;
+import com.lumin.modules.misc.Performance;
 import com.lumin.modules.visuals.CustomCrosshair;
 import com.lumin.modules.visuals.Fullbright;
 import com.lumin.modules.visuals.Trajectory;
@@ -79,7 +80,7 @@ public final class ModuleRegistry {
 		for (Module module : overlays) {
 			manager.register(module);
 			if (module instanceof WorldOverlay overlay) {
-				HudManager.get().addOverlay(overlay);
+				HudManager.get().addOverlay(module, overlay);
 			}
 		}
 
@@ -91,6 +92,7 @@ public final class ModuleRegistry {
 				new InventoryManager(),
 				new Zoom(),
 				new Fullbright(),
+				new Performance(),
 				new MacroModule()
 		};
 		for (Module module : features) {

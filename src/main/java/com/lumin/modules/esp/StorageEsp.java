@@ -11,17 +11,21 @@ import net.minecraft.world.phys.AABB;
 
 import com.lumin.config.settings.BooleanSetting;
 import com.lumin.core.Category;
-import com.lumin.core.Theme;
 import com.lumin.render.EspRenderer;
+import com.lumin.render.RenderBudget;
 import com.lumin.utils.BlockUtil;
 import com.lumin.utils.TimerUtil;
 
 /**
  * Storage ESP driven by loaded chunk block entities, so it stays cheap even
- * with a large range.
+ * with a large range. Labels and distances are computed once per scan instead of
+ * once per frame, and only the nearest {@link #MAX_BOXES} containers are drawn.
  */
 public class StorageEsp extends EspModule {
-	private record Found(BlockPos pos, int color, String name) {
+	private static final int MAX_BOXES = 128;
+	private static final int SCAN_INTERVAL_MS = 1_500L;
+
+	private record Found(BlockPos pos, int color, String label, double distanceSq) {
 	}
 
 	private final TimerUtil timer = new TimerUtil();
@@ -38,13 +42,21 @@ public class StorageEsp extends EspModule {
 	}
 
 	@Override
+	public void onDisable() {
+		found.clear();
+		scannedRadius = -1;
+	}
+
+	@Override
 	public void onTick() {
 		if (mc.player == null || mc.level == null) {
+			found.clear();
 			return;
 		}
-		if (timer.hasElapsed(500L) || scannedRadius != (int) (double) range.getValue()) {
-			scannedRadius = (int) (double) range.getValue();
-			rescan(scannedRadius);
+		int radius = (int) (double) range.getValue();
+		if (radius != scannedRadius || timer.hasElapsed(SCAN_INTERVAL_MS)) {
+			scannedRadius = radius;
+			rescan(radius);
 		}
 	}
 
@@ -53,48 +65,65 @@ public class StorageEsp extends EspModule {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
+		BlockPos center = mc.player.blockPosition();
 		int chunkRadius = Math.max(1, (radius >> 4) + 1);
-		int centerChunkX = mc.player.blockPosition().getX() >> 4;
-		int centerChunkZ = mc.player.blockPosition().getZ() >> 4;
+		int centerChunkX = center.getX() >> 4;
+		int centerChunkZ = center.getZ() >> 4;
 		int maxDistanceSq = radius * radius;
+		int cap = Math.max(32, RenderBudget.getEntityCap());
 
+		outer:
 		for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
 			for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
 				try {
 					var chunk = mc.level.getChunk(chunkX, chunkZ);
 					for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
 						BlockPos pos = blockEntity.getBlockPos();
-						if (mc.player.blockPosition().distSqr(pos) > maxDistanceSq) {
+						double distanceSq = center.distSqr(pos);
+						if (distanceSq > maxDistanceSq) {
 							continue;
 						}
 						BlockState state = blockEntity.getBlockState();
 						if (!BlockUtil.isStorage(state)) {
 							continue;
 						}
-						found.add(new Found(pos, BlockUtil.storageColor(state), BlockUtil.storageName(state)));
+						String label = labels.getValue()
+								? BlockUtil.storageName(state) + " " + Math.round(Math.sqrt(distanceSq)) + "m"
+								: null;
+						found.add(new Found(pos, BlockUtil.storageColor(state), label, distanceSq));
+						if (found.size() >= cap) {
+							break outer;
+						}
 					}
 				} catch (Throwable throwable) {
-					// Chunks can vanish while scanning; ignore and continue.
+					// Chunks can unload mid-scan; ignore and continue.
 				}
 			}
+		}
+
+		found.sort((a, b) -> Double.compare(a.distanceSq(), b.distanceSq()));
+		if (found.size() > MAX_BOXES) {
+			found.subList(MAX_BOXES, found.size()).clear();
 		}
 	}
 
 	@Override
 	public void renderWorld(GuiGraphicsExtractor graphics, float delta) {
-		if (mc.player == null) {
+		if (mc.player == null || found.isEmpty()) {
 			return;
 		}
 		for (Found entry : found) {
-			BlockPos pos = entry.pos();
-			if (!inRange(mc.player.blockPosition().distSqr(pos))) {
-				continue;
+			if (RenderBudget.isExhausted()) {
+				return;
 			}
-			AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0D, pos.getY() + 1.0D, pos.getZ() + 1.0D);
+			BlockPos pos = entry.pos();
+			AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(),
+					pos.getX() + 1.0D, pos.getY() + 1.0D, pos.getZ() + 1.0D);
 			drawBox(graphics, box, entry.color() & 0x40FFFFFF, entry.color());
-			if (labels.getValue()) {
-				EspRenderer.tag(graphics, mc.font, entry.name() + " " + String.format("%.0fm", Math.sqrt(mc.player.blockPosition().distSqr(pos))),
-						pos.getX() + 0.5D, pos.getY() + 1.15D, pos.getZ() + 0.5D, entry.color(), 0x70000000, 0.8F);
+			if (entry.label() != null) {
+				EspRenderer.tag(graphics, mc.font, entry.label(),
+						pos.getX() + 0.5D, pos.getY() + 1.15D, pos.getZ() + 0.5D,
+						entry.color(), 0x70000000, 0.8F);
 			}
 			drawTracer(graphics, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, entry.color());
 		}

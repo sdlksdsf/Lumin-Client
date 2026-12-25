@@ -35,7 +35,6 @@ public class CustomCrosshair extends HudModule {
 		super("Crosshair", "Custom crosshair with target feedback", Category.VISUALS);
 		setAnchor(0.5F, 0.5F);
 		setEditorVisible(false);
-		setEnabled(true, true);
 	}
 
 	@Override

@@ -9,6 +9,7 @@ import com.lumin.config.settings.BooleanSetting;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.render.EspRenderer;
+import com.lumin.render.RenderBudget;
 
 /**
  * Highlights dropped items, optionally with a stack label.
@@ -28,7 +29,12 @@ public class ItemEsp extends EspModule {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
+		int visited = 0;
+		int cap = RenderBudget.getEntityCap();
 		for (var entity : mc.level.entitiesForRendering()) {
+			if (RenderBudget.isExhausted() || ++visited > cap) {
+				return;
+			}
 			if (!(entity instanceof ItemEntity item) || !item.isAlive()) {
 				continue;
 			}

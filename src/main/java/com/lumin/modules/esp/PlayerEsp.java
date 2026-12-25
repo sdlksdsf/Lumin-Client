@@ -1,5 +1,9 @@
 package com.lumin.modules.esp;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -13,6 +17,7 @@ import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.render.EspRenderer;
 import com.lumin.render.Render2D;
+import com.lumin.render.RenderBudget;
 import com.lumin.utils.EntityUtil;
 
 /**
@@ -26,6 +31,8 @@ public class PlayerEsp extends EspModule {
 	private final BooleanSetting skeleton;
 	private final BooleanSetting friends;
 	private final ColorSetting friendColor;
+	private final Map<UUID, String> labelCache = new HashMap<>();
+	private final double[] screenBounds = new double[4];
 
 	public PlayerEsp() {
 		super("Player ESP", "Boxes, health, gear and skeletons for players", Category.ESP, 0x409B7BFF, 0xFF9B7BFF);
@@ -37,12 +44,40 @@ public class PlayerEsp extends EspModule {
 		this.friendColor = add(new ColorSetting("Friend Colour", "Colour used for friends", Theme.CYAN, true));
 	}
 
+	/** Labels, gear and distance text are rebuilt once per tick, not per frame. */
+	@Override
+	public void onTick() {
+		labelCache.clear();
+		if (mc.player == null || mc.level == null) {
+			return;
+		}
+		for (Player player : mc.level.players()) {
+			if (player == mc.player || !player.isAlive()) {
+				continue;
+			}
+			StringBuilder label = new StringBuilder(player.getName().getString());
+			if (equipment.getValue()) {
+				String gear = gear(player);
+				if (!gear.isEmpty()) {
+					label.append(' ').append(gear);
+				}
+			}
+			label.append('\n').append(Math.round(Math.sqrt(mc.player.distanceToSqr(player)))).append('m');
+			labelCache.put(player.getUUID(), label.toString());
+		}
+	}
+
 	@Override
 	public void renderWorld(GuiGraphicsExtractor graphics, float delta) {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
+		int visited = 0;
+		int cap = RenderBudget.getEntityCap();
 		for (Player player : mc.level.players()) {
+			if (RenderBudget.isExhausted() || ++visited > cap) {
+				return;
+			}
 			if (player == mc.player || !player.isAlive()) {
 				continue;
 			}
@@ -61,7 +96,7 @@ public class PlayerEsp extends EspModule {
 			drawBox(graphics, box, fill, outline);
 
 			if (healthBar.getValue()) {
-				double[] screen = projectBox(box);
+				double[] screen = EspRenderer.silhouetteInto(box, screenBounds);
 				if (screen != null) {
 					float height = (float) (screen[3] - screen[1]);
 					EspRenderer.healthBar(graphics, (float) screen[0] - 4.0F, (float) screen[1], height,
@@ -70,13 +105,16 @@ public class PlayerEsp extends EspModule {
 			}
 
 			if (names.getValue()) {
-				String label = player.getName().getString();
-				if (equipment.getValue()) {
-					label += " " + gear(player);
+				String label = labelCache.get(player.getUUID());
+				if (label != null) {
+					String[] parts = label.split("\n", 2);
+					EspRenderer.tag(graphics, mc.font, parts[0], player.getX(), box.maxY + 0.45D, player.getZ(),
+							outline, 0x90000000, 1.0F);
+					if (parts.length > 1) {
+						EspRenderer.tag(graphics, mc.font, parts[1], player.getX(), box.maxY + 0.18D, player.getZ(),
+								Theme.TEXT_DIM, 0x70000000, 0.85F);
+					}
 				}
-				EspRenderer.tag(graphics, mc.font, label, player.getX(), box.maxY + 0.45D, player.getZ(), outline, 0x90000000, 1.0F);
-				EspRenderer.tag(graphics, mc.font, String.format("%.1fm", Math.sqrt(distanceSq)),
-						player.getX(), box.maxY + 0.18D, player.getZ(), Theme.TEXT_DIM, 0x70000000, 0.85F);
 			}
 
 			if (skeleton.getValue()) {
@@ -131,63 +169,26 @@ public class PlayerEsp extends EspModule {
 		double neckY = y + height * 0.78D;
 		double hipY = y + height * 0.52D;
 		double kneeY = y + height * 0.26D;
+		double footY = kneeY - height * 0.26D;
 
-		Vec3 head = new Vec3(x, headY, z);
-		Vec3 neck = new Vec3(x, neckY, z);
-		Vec3 hip = new Vec3(x, hipY, z);
-		Vec3 leftHand = new Vec3(x - sideX * 1.6D, y + height * 0.62D, z - sideZ * 1.6D);
-		Vec3 rightHand = new Vec3(x + sideX * 1.6D, y + height * 0.62D, z + sideZ * 1.6D);
-		Vec3 leftFoot = new Vec3(x - sideX, kneeY - height * 0.26D, z - sideZ);
-		Vec3 rightFoot = new Vec3(x + sideX, kneeY - height * 0.26D, z + sideZ);
-		Vec3 leftKnee = new Vec3(x - sideX * 0.8D, kneeY, z - sideZ * 0.8D);
-		Vec3 rightKnee = new Vec3(x + sideX * 0.8D, kneeY, z + sideZ * 0.8D);
+		skeletonLine(graphics, x, headY, z, x, neckY, z, color);
+		skeletonLine(graphics, x, neckY, z, x, hipY, z, color);
+		skeletonLine(graphics, x, neckY, z, x - sideX * 1.6D, y + height * 0.62D, z - sideZ * 1.6D, color);
+		skeletonLine(graphics, x, neckY, z, x + sideX * 1.6D, y + height * 0.62D, z + sideZ * 1.6D, color);
+		skeletonLine(graphics, x, hipY, z, x - sideX * 0.8D, kneeY, z - sideZ * 0.8D, color);
+		skeletonLine(graphics, x, hipY, z, x + sideX * 0.8D, kneeY, z + sideZ * 0.8D, color);
+		skeletonLine(graphics, x - sideX * 0.8D, kneeY, z - sideZ * 0.8D, x - sideX, footY, z - sideZ, color);
+		skeletonLine(graphics, x + sideX * 0.8D, kneeY, z + sideZ * 0.8D, x + sideX, footY, z + sideZ, color);
 
-		line(graphics, head, neck, color);
-		line(graphics, neck, hip, color);
-		line(graphics, neck, leftHand, color);
-		line(graphics, neck, rightHand, color);
-		line(graphics, hip, leftKnee, color);
-		line(graphics, hip, rightKnee, color);
-		line(graphics, leftKnee, leftFoot, color);
-		line(graphics, rightKnee, rightFoot, color);
-		Render2D.circle(graphics, (float) projectX(head), (float) projectY(head), 2.0F, color);
-	}
-
-	private void line(GuiGraphicsExtractor graphics, Vec3 from, Vec3 to, int color) {
-		EspRenderer.lineToScreen(graphics, from.x, from.y, from.z, to.x, to.y, to.z, color, 1.2F);
-	}
-
-	private double projectX(Vec3 vec) {
-		var point = EspRenderer.project(vec.x, vec.y, vec.z);
-		return point.visible ? point.x : 0.0D;
-	}
-
-	private double projectY(Vec3 vec) {
-		var point = EspRenderer.project(vec.x, vec.y, vec.z);
-		return point.visible ? point.y : 0.0D;
-	}
-
-	/** Returns {minX, minY, maxX, maxY} of the projected box, or null. */
-	static double[] projectBox(AABB box) {
-		double minX = Double.MAX_VALUE;
-		double minY = Double.MAX_VALUE;
-		double maxX = -Double.MAX_VALUE;
-		double maxY = -Double.MAX_VALUE;
-		boolean any = false;
-		for (int i = 0; i < 8; i++) {
-			double x = (i & 1) == 0 ? box.minX : box.maxX;
-			double y = (i & 2) == 0 ? box.minY : box.maxY;
-			double z = (i & 4) == 0 ? box.minZ : box.maxZ;
-			var point = EspRenderer.project(x, y, z);
-			if (!point.visible) {
-				continue;
-			}
-			any = true;
-			minX = Math.min(minX, point.x);
-			minY = Math.min(minY, point.y);
-			maxX = Math.max(maxX, point.x);
-			maxY = Math.max(maxY, point.y);
+		var head = EspRenderer.project(x, headY, z);
+		if (head.visible) {
+			Render2D.circle(graphics, (float) head.x, (float) head.y, 2.0F, color);
 		}
-		return any ? new double[] {minX, minY, maxX, maxY} : null;
 	}
+
+	private void skeletonLine(GuiGraphicsExtractor graphics, double x1, double y1, double z1,
+			double x2, double y2, double z2, int color) {
+		EspRenderer.lineToScreen(graphics, x1, y1, z1, x2, y2, z2, color, 1.2F);
+	}
+
 }

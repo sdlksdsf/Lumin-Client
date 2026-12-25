@@ -23,7 +23,7 @@ import com.lumin.utils.Notifications;
 public class LuminClient implements ClientModInitializer {
 	public static final String MOD_ID = "lumin";
 	public static final String NAME = "Lumin";
-	public static final String VERSION = "1.0.0";
+	public static final String VERSION = "1.0.1";
 	public static final String MINECRAFT_TARGET = "26.3";
 	public static final Logger LOGGER = LoggerFactory.getLogger("Lumin");
 
@@ -31,6 +31,7 @@ public class LuminClient implements ClientModInitializer {
 	private static boolean initialised;
 
 	private int autosaveTicks;
+	private boolean greeted;
 
 	public static LuminClient get() {
 		return instance;
@@ -61,6 +62,12 @@ public class LuminClient implements ClientModInitializer {
 
 		// 5. Lifecycle -----------------------------------------------------
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (!greeted && client.level != null && client.player != null) {
+				greeted = true;
+				// Everything ships disabled: tell the player once how to turn things on.
+				com.lumin.utils.ChatUtil.info("Lumin " + VERSION + " ready - everything is off until you enable it.");
+				com.lumin.utils.ChatUtil.info("Press RIGHT SHIFT for the module menu, RIGHT ALT for the HUD editor, /lumin for commands.");
+			}
 			ModuleManager.get().tick();
 			ClickGuiManager.get().tick();
 			if (++autosaveTicks >= 1200) {

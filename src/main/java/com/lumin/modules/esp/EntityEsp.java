@@ -11,12 +11,15 @@ import com.lumin.config.settings.StringSetting;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.render.EspRenderer;
+import com.lumin.render.RenderBudget;
 import com.lumin.utils.EntityUtil;
 
 /**
  * ESP for mobs: hostiles, passives and (optionally) every other living entity.
  */
 public class EntityEsp extends EspModule {
+	private static final double[] SCREEN_BOUNDS = new double[4];
+
 	private final BooleanSetting hostiles;
 	private final BooleanSetting passives;
 	private final BooleanSetting names;
@@ -51,7 +54,12 @@ public class EntityEsp extends EspModule {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
+		int visited = 0;
+		int cap = RenderBudget.getEntityCap();
 		for (Entity entity : mc.level.entitiesForRendering()) {
+			if (RenderBudget.isExhausted() || ++visited > cap) {
+				return;
+			}
 			if (!(entity instanceof LivingEntity living) || living == mc.player || !living.isAlive()) {
 				continue;
 			}
@@ -74,7 +82,7 @@ public class EntityEsp extends EspModule {
 			drawBox(graphics, box, hostile ? 0x30FF9F43 : 0x308CE99A, outline);
 
 			if (healthBar.getValue()) {
-				double[] screen = PlayerEsp.projectBox(box);
+				double[] screen = EspRenderer.silhouetteInto(box, SCREEN_BOUNDS);
 				if (screen != null) {
 					EspRenderer.healthBar(graphics, (float) screen[0] - 4.0F, (float) screen[1],
 							(float) (screen[3] - screen[1]), EntityUtil.healthPercent(living), 1.5F);
