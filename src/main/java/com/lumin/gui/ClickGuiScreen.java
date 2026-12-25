@@ -346,7 +346,9 @@ public class ClickGuiScreen extends Screen {
 
 		float buttonWidth = 46.0F;
 		float buttonY = top + 3.0F;
+		float hudX = x0 + PANEL_WIDTH - buttonWidth * 3 - 22.0F;
 		float saveX = x0 + PANEL_WIDTH - buttonWidth * 2 - 16.0F;
+		drawButton(graphics, hudX, buttonY, buttonWidth, 14.0F, "HUD", inside(mouseX, mouseY, hudX, buttonY, buttonWidth, 14.0F));
 		drawButton(graphics, saveX, buttonY, buttonWidth, 14.0F, "Save", inside(mouseX, mouseY, saveX, buttonY, buttonWidth, 14.0F));
 		drawButton(graphics, saveX + buttonWidth + 6.0F, buttonY, buttonWidth, 14.0F, "Reload",
 				inside(mouseX, mouseY, saveX + buttonWidth + 6.0F, buttonY, buttonWidth, 14.0F));
@@ -439,7 +441,13 @@ public class ClickGuiScreen extends Screen {
 		// Footer buttons
 		float top = bodyBottom();
 		float buttonWidth = 46.0F;
+		float hudX = x0 + PANEL_WIDTH - buttonWidth * 3 - 22.0F;
 		float saveX = x0 + PANEL_WIDTH - buttonWidth * 2 - 16.0F;
+		if (inside(mouseX, mouseY, hudX, top + 3.0F, buttonWidth, 14.0F)) {
+			ConfigManager.get().save();
+			this.minecraft.gui.setScreen(new HudEditorScreen());
+			return true;
+		}
 		if (inside(mouseX, mouseY, saveX, top + 3.0F, buttonWidth, 14.0F)) {
 			ConfigManager.get().save();
 			com.lumin.utils.Notifications.success("Config saved");

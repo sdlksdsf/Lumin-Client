@@ -15,8 +15,14 @@ import com.lumin.core.Theme;
  */
 public final class EspRenderer {
 	private static final Camera.ProjectedPoint POINT = new Camera.ProjectedPoint();
+	private static final Camera.ProjectedPoint[] POINTS = new Camera.ProjectedPoint[8];
+
+	static {
+		for (int i = 0; i < POINTS.length; i++) {
+			POINTS[i] = new Camera.ProjectedPoint();
+		}
+	}
 	private static final double[][] CORNERS = new double[8][3];
-	private static final double[][] FACE_DEPTH = new double[6][1];
 	private static final double[][] SCREEN = new double[8][3];
 
 	// Faces of a box, as indices into CORNERS.
@@ -52,7 +58,7 @@ public final class EspRenderer {
 			double x = (i & 1) == 0 ? box.minX : box.maxX;
 			double y = (i & 2) == 0 ? box.minY : box.maxY;
 			double z = (i & 4) == 0 ? box.minZ : box.maxZ;
-			Camera.ProjectedPoint point = camera().project(x, y, z, new Camera.ProjectedPoint());
+			Camera.ProjectedPoint point = camera().project(x, y, z, POINTS[i]);
 			if (!point.visible) {
 				continue;
 			}
@@ -187,8 +193,8 @@ public final class EspRenderer {
 
 	public static void lineToScreen(GuiGraphicsExtractor graphics, double x1, double y1, double z1,
 			double x2, double y2, double z2, int color, float thickness) {
-		Camera.ProjectedPoint a = camera().project(x1, y1, z1, new Camera.ProjectedPoint());
-		Camera.ProjectedPoint b = camera().project(x2, y2, z2, new Camera.ProjectedPoint());
+		Camera.ProjectedPoint a = camera().project(x1, y1, z1, POINTS[0]);
+		Camera.ProjectedPoint b = camera().project(x2, y2, z2, POINTS[1]);
 		if (!a.visible && !b.visible) {
 			return;
 		}
