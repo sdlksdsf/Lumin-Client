@@ -34,6 +34,8 @@ public abstract class EspModule extends Module implements WorldOverlay {
 	protected final ColorSetting fillColor;
 	protected final ColorSetting outlineColor;
 	protected final DoubleSetting thickness;
+	protected final BooleanSetting glow;
+	protected final DoubleSetting glowSpread;
 	protected final BooleanSetting tracers;
 	protected final EnumSetting<TracerOrigin> tracerOrigin;
 	protected final ColorSetting tracerColor;
@@ -45,6 +47,9 @@ public abstract class EspModule extends Module implements WorldOverlay {
 		this.fillColor = add(new ColorSetting("Fill", "Box fill colour", fill, true));
 		this.outlineColor = add(new ColorSetting("Outline", "Box outline colour", outline, true));
 		this.thickness = add(new DoubleSetting("Thickness", "Outline thickness in pixels", 1.5D, 0.5D, 4.0D, 0.5D, "px"));
+		this.glow = add(new BooleanSetting("Glow", "Soft halo around the box", false));
+		this.glowSpread = add(new DoubleSetting("Glow Spread", "Halo size in pixels", 3.0D, 1.0D, 8.0D, 1.0D, "px"));
+		this.glowSpread.visibleWhen(glow::getValue);
 		this.tracers = add(new BooleanSetting("Tracers", "Draw a line from the screen centre to the target", false));
 		this.tracerOrigin = add(new EnumSetting<>("Tracer Origin", "Where tracers start", TracerOrigin.BOTTOM));
 		this.tracerOrigin.visibleWhen(tracers::getValue);
@@ -58,6 +63,9 @@ public abstract class EspModule extends Module implements WorldOverlay {
 	}
 
 	protected void drawBox(GuiGraphicsExtractor graphics, AABB box, int fill, int outline) {
+		if (glow.getValue()) {
+			EspRenderer.glow(graphics, box, outline, glowSpread.getValue().floatValue());
+		}
 		switch (boxMode.getValue()) {
 			case BOX_2D -> EspRenderer.box2D(graphics, box, fill, outline, thickness.getValue().floatValue());
 			case BOX_3D -> EspRenderer.box3D(graphics, box, fill, outline, thickness.getValue().floatValue());

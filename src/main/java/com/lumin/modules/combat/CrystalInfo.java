@@ -31,6 +31,9 @@ public class CrystalInfo extends Module implements WorldOverlay {
 	private final BooleanSetting danger = add(new BooleanSetting("Danger Rings", "Mark crystals close enough to hurt you", true));
 	private final DoubleSetting dangerRange = add(new DoubleSetting("Danger Radius", "Damage radius used for the danger rings", 6.0D, 2.0D, 16.0D, 0.5D, "m"));
 
+	/** Vanilla survival reach; crystals inside this radius can be broken. */
+	private static final double REACH = 4.5D;
+
 	private final TimerUtil timer = new TimerUtil();
 	private final List<BlockPos> spotCache = new ArrayList<>();
 
@@ -91,8 +94,10 @@ public class CrystalInfo extends Module implements WorldOverlay {
 				boolean dangerous = danger.getValue() && mc.player.distanceTo(crystal) <= dangerRange.getValue();
 				int color = dangerous ? Theme.DANGER : Theme.ACCENT;
 				EspRenderer.box3D(graphics, box, (color & 0x00FFFFFF) | 0x30000000, color, 1.5F);
-				EspRenderer.tag(graphics, mc.font, String.format("Crystal %.1fm", mc.player.distanceTo(crystal)),
-						crystal.getX(), box.maxY + 0.4D, crystal.getZ(), color, 0x70000000, 0.85F);
+				double crystalDistance = mc.player.distanceTo(crystal);
+				String label = String.format("Crystal %.1fm%s", crystalDistance,
+						crystalDistance <= REACH ? "  BREAK OK" : "");
+				EspRenderer.tag(graphics, mc.font, label, crystal.getX(), box.maxY + 0.4D, crystal.getZ(), color, 0x70000000, 0.85F);
 			}
 		}
 

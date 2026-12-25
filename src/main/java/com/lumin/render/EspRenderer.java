@@ -47,8 +47,11 @@ public final class EspRenderer {
 		return camera().project(x, y, z, POINT);
 	}
 
-	/** Axis aligned 2D box from the projected silhouette of an AABB. */
-	public static boolean box2D(GuiGraphicsExtractor graphics, AABB box, int fillColor, int outlineColor, float thickness) {
+	/**
+	 * Screen-space silhouette of an AABB as {minX, minY, maxX, maxY}, or
+	 * {@code null} when the whole box is behind the camera.
+	 */
+	public static double[] silhouette(AABB box) {
 		double minX = Double.MAX_VALUE;
 		double minY = Double.MAX_VALUE;
 		double maxX = -Double.MAX_VALUE;
@@ -68,12 +71,37 @@ public final class EspRenderer {
 			maxX = Math.max(maxX, point.x);
 			maxY = Math.max(maxY, point.y);
 		}
-		if (!any) {
+		return any ? new double[] {minX, minY, maxX, maxY} : null;
+	}
+
+	/** Axis aligned 2D box from the projected silhouette of an AABB. */
+	public static boolean box2D(GuiGraphicsExtractor graphics, AABB box, int fillColor, int outlineColor, float thickness) {
+		double[] bounds = silhouette(box);
+		if (bounds == null) {
 			return false;
 		}
-		Render2D.rect(graphics, (float) minX, (float) minY, (float) (maxX - minX), (float) (maxY - minY), fillColor);
-		Render2D.outline(graphics, (float) minX, (float) minY, (float) (maxX - minX), (float) (maxY - minY), outlineColor, thickness);
+		float width = (float) (bounds[2] - bounds[0]);
+		float height = (float) (bounds[3] - bounds[1]);
+		Render2D.rect(graphics, (float) bounds[0], (float) bounds[1], width, height, fillColor);
+		Render2D.outline(graphics, (float) bounds[0], (float) bounds[1], width, height, outlineColor, thickness);
 		return true;
+	}
+
+	/** Soft halo behind a box, drawn as concentric fading rings. */
+	public static void glow(GuiGraphicsExtractor graphics, AABB box, int color, float spread) {
+		double[] bounds = silhouette(box);
+		if (bounds == null) {
+			return;
+		}
+		for (int ring = 3; ring >= 1; ring--) {
+			float expansion = spread * ring;
+			float alpha = 0.20F / ring;
+			Render2D.roundedOutline(graphics,
+					(float) bounds[0] - expansion, (float) bounds[1] - expansion,
+					(float) (bounds[2] - bounds[0]) + expansion * 2.0F,
+					(float) (bounds[3] - bounds[1]) + expansion * 2.0F,
+					3.0F, Render2D.scaleAlpha(color, alpha), 1.0F);
+		}
 	}
 
 	/** Perspective-correct 3D box: translucent faces sorted back to front. */

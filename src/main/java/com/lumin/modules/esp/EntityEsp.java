@@ -7,6 +7,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
 
 import com.lumin.config.settings.BooleanSetting;
+import com.lumin.config.settings.StringSetting;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.render.EspRenderer;
@@ -20,6 +21,7 @@ public class EntityEsp extends EspModule {
 	private final BooleanSetting passives;
 	private final BooleanSetting names;
 	private final BooleanSetting healthBar;
+	private final StringSetting nameFilter;
 
 	public EntityEsp() {
 		super("Entity ESP", "Boxes and health for mobs and animals", Category.ESP, 0x30FF9F43, 0xFFFF9F43);
@@ -27,6 +29,21 @@ public class EntityEsp extends EspModule {
 		this.passives = add(new BooleanSetting("Passives", "Animals and villagers", false));
 		this.names = add(new BooleanSetting("Names", "Show entity names", true));
 		this.healthBar = add(new BooleanSetting("Health", "Show a health bar", true));
+		this.nameFilter = add(new StringSetting("Filter", "Comma separated names to show (blank = all)", "", 96));
+	}
+
+	private boolean matchesFilter(String name) {
+		String filter = nameFilter.getValue().trim();
+		if (filter.isEmpty()) {
+			return true;
+		}
+		for (String token : filter.split(",")) {
+			String candidate = token.trim();
+			if (!candidate.isEmpty() && name.toLowerCase().contains(candidate.toLowerCase())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override
@@ -43,6 +60,9 @@ public class EntityEsp extends EspModule {
 			}
 			boolean hostile = entity instanceof Enemy;
 			if (hostile ? !hostiles.getValue() : !passives.getValue()) {
+				continue;
+			}
+			if (!matchesFilter(EntityUtil.displayName(entity))) {
 				continue;
 			}
 			if (!inRange(mc.player.distanceToSqr(entity))) {
