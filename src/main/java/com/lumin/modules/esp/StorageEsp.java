@@ -23,7 +23,7 @@ import com.lumin.utils.TimerUtil;
  */
 public class StorageEsp extends EspModule {
 	private static final int MAX_BOXES = 128;
-	private static final int SCAN_INTERVAL_MS = 1_500L;
+	private static final long SCAN_INTERVAL_MS = 1_500L;
 
 	private record Found(BlockPos pos, int color, String label, double distanceSq) {
 	}
