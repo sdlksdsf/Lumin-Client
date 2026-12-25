@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "lumin",
+	"version": "${version}",
+	"name": "Lumin Client",
+	"description": "Lumin Client - a modular, client-side utility and visual suite for Minecraft 26.3.",
+	"authors": [
+		"Lumin Client Team"
+	],
+	"contact": {
+		"homepage": "https://github.com/sdlksdsf/Lumin-Client",
+		"sources": "https://github.com/sdlksdsf/Lumin-Client"
+	},
+	"license": "MIT",
+	"icon": "assets/lumin/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.lumin.LuminClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
