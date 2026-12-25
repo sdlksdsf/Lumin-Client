@@ -181,4 +181,54 @@ public final class Render2D {
 		roundedRect(graphics, x, y, 2.0F, height, 1.0F, trackColor);
 		roundedRect(graphics, x - 1.0F, y + thumbOffset, 4.0F, thumbHeight, 2.0F, thumbColor);
 	}
+
+	// ------------------------------------------------------------------
+	// Panel primitives shared by every screen and HUD widget
+	// ------------------------------------------------------------------
+
+	/** Stacked soft shadows: the depth that makes glass look like glass. */
+	public static void shadow(GuiGraphicsExtractor graphics, float x, float y, float width, float height, float radius, float strength) {
+		int layers = 4;
+		for (int i = layers; i >= 1; i--) {
+			float spread = i * 2.5F;
+			int alpha = Math.round(0x24 * strength / i);
+			roundedRect(graphics, x - spread, y - spread + 2.0F, width + spread * 2.0F, height + spread * 2.0F,
+					radius + spread, alpha << 24);
+		}
+	}
+
+	/** Glass surface: vertical gradient body, hairline top highlight, soft border. */
+	public static void glass(GuiGraphicsExtractor graphics, float x, float y, float width, float height, float radius,
+			int top, int bottom, int outline) {
+		roundedRect(graphics, x, y, width, height, radius, top);
+		if (top != bottom) {
+			float inner = Math.max(1.0F, height - radius);
+			gradientV(graphics, x + 1.0F, y + radius * 0.5F, width - 2.0F, inner, top, bottom);
+		}
+		hairline(graphics, x, y, width, radius, 0x22FFFFFF);
+		roundedOutline(graphics, x, y, width, height, radius, outline, 1.0F);
+	}
+
+	/** Single-pixel inner highlight along the top edge, stopping short of the corners. */
+	public static void hairline(GuiGraphicsExtractor graphics, float x, float y, float width, float radius, int color) {
+		roundedRect(graphics, x + radius, y + 0.5F, width - radius * 2.0F, 1.0F, 0.5F, color);
+	}
+
+	/** Vertical fade used to fade scrolled content into the panel edge. */
+	public static void fadeV(GuiGraphicsExtractor graphics, float x, float y, float width, float height, int from, int to) {
+		int bands = Math.max(2, Math.min(MAX_GRADIENT_BANDS, Math.round(height)));
+		float band = height / bands;
+		for (int i = 0; i < bands; i++) {
+			float t = bands == 1 ? 0.0F : i / (float) (bands - 1);
+			graphics.fill(Math.round(x), Math.round(y + band * i), Math.round(x + width),
+					Math.round(y + band * (i + 1) + 0.5F), com.lumin.core.Theme.mix(from, to, t));
+		}
+	}
+
+	/** Accent glow bar: bright core with a translucent halo. */
+	public static void glowBar(GuiGraphicsExtractor graphics, float x, float y, float width, float height, int color) {
+		roundedRect(graphics, x - 1.5F, y - 1.5F, width + 3.0F, height + 3.0F, height / 2.0F + 1.5F, scaleAlpha(color, 0.25F));
+		roundedRect(graphics, x, y, width, height, height / 2.0F, color);
+	}
+
 }

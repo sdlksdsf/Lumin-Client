@@ -168,28 +168,41 @@ public final class HudManager {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		float y = height - 40.0F;
+		float y = height - 44.0F;
 		for (int i = toasts.size() - 1; i >= 0; i--) {
 			Notifications.Toast toast = toasts.get(i);
 			float age = toast.ageSeconds();
-			float appear = Math.min(1.0F, age / 0.18F);
+			float appear = Math.min(1.0F, age / 0.2F);
 			float fade = Math.min(1.0F, Math.max(0.0F, (3.6F - age) / 0.4F));
 			float alpha = Math.min(appear, fade);
+			if (alpha <= 0.01F) {
+				continue;
+			}
 			float textWidth = Math.max(mc.font.width(toast.title), mc.font.width(toast.subtitle));
-			float boxWidth = textWidth + 26.0F;
-			float boxHeight = toast.subtitle.isEmpty() ? 16.0F : 24.0F;
-			float x = width - boxWidth - 6.0F + (1.0F - appear) * 30.0F;
+			float boxWidth = Math.min(width - 12.0F, textWidth + 34.0F);
+			float boxHeight = toast.subtitle.isEmpty() ? 20.0F : 28.0F;
+			float x = width - boxWidth - 8.0F + (1.0F - appear) * 34.0F;
 
-			Render2D.roundedRect(graphics, x, y, boxWidth, boxHeight, 4.0F, Render2D.scaleAlpha(com.lumin.core.Theme.PANEL, alpha));
-			Render2D.roundedRect(graphics, x, y + 2.0F, 2.5F, boxHeight - 4.0F, 1.5F, Render2D.scaleAlpha(toast.kind.color, alpha));
-			Render2D.text(graphics, mc.font, toast.title, x + 10.0F, y + 4.0F, Render2D.scaleAlpha(com.lumin.core.Theme.TEXT, alpha), true);
+			Render2D.shadow(graphics, x, y, boxWidth, boxHeight, 6.0F, alpha);
+			Render2D.roundedRect(graphics, x, y, boxWidth, boxHeight, 6.0F,
+					Render2D.scaleAlpha(com.lumin.core.Theme.PANEL_GLASS, alpha));
+			Render2D.roundedOutline(graphics, x, y, boxWidth, boxHeight, 6.0F,
+					Render2D.scaleAlpha(toast.kind.color, alpha * 0.55F), 1.0F);
+			Render2D.circle(graphics, x + 10.0F, y + 10.0F, 3.2F, Render2D.scaleAlpha(toast.kind.color, alpha));
+			Render2D.text(graphics, mc.font, toast.title, x + 18.0F, y + 5.0F,
+					Render2D.scaleAlpha(com.lumin.core.Theme.TEXT, alpha), true);
 			if (!toast.subtitle.isEmpty()) {
-				Render2D.text(graphics, mc.font, toast.subtitle, x + 10.0F, y + 13.0F,
+				Render2D.text(graphics, mc.font, toast.subtitle, x + 18.0F, y + 15.5F,
 						Render2D.scaleAlpha(com.lumin.core.Theme.TEXT_DIM, alpha), false);
 			}
-			y -= boxHeight + 4.0F;
+			// Life bar: drains over the toast's 3.6s lifetime.
+			float life = Math.max(0.0F, Math.min(1.0F, 1.0F - age / 3.6F));
+			Render2D.roundedRect(graphics, x + 1.0F, y + boxHeight - 2.0F, (boxWidth - 2.0F) * life, 1.5F, 0.75F,
+					Render2D.scaleAlpha(toast.kind.color, alpha * 0.8F));
+			y -= boxHeight + 6.0F;
 		}
 	}
+
 
 	/** Widget currently under the cursor, used by the HUD editor. */
 	public HudModule hitTest(double mouseX, double mouseY, int screenWidth, int screenHeight) {
@@ -209,6 +222,7 @@ public final class HudManager {
 
 	/** Draws outlines for every widget while the editor is open. */
 	public void renderEditor(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight, HudModule selected) {
+		Minecraft mc = Minecraft.getInstance();
 		for (HudModule widget : widgets) {
 			if (!widget.isEditorVisible() || !widget.isRenderable()) {
 				continue;
@@ -216,8 +230,36 @@ public final class HudManager {
 			float x = widget.getAnchorX() * Math.max(0.0F, screenWidth - widget.width());
 			float y = widget.getAnchorY() * Math.max(0.0F, screenHeight - widget.height());
 			boolean isSelected = widget == selected;
-			Render2D.outline(graphics, x - 2.0F, y - 2.0F, widget.width() + 4.0F, widget.height() + 4.0F,
-					isSelected ? com.lumin.core.Theme.ACCENT : 0x40FFFFFF, 1.0F);
+			int accent = isSelected ? com.lumin.core.Theme.ACCENT : com.lumin.core.Theme.TEXT_MUTED;
+
+			Render2D.roundedRect(graphics, x - 3.0F, y - 3.0F, widget.width() + 6.0F, widget.height() + 6.0F, 5.0F,
+					isSelected ? 0x2A9B7BFF : 0x14000000);
+			Render2D.roundedOutline(graphics, x - 3.0F, y - 3.0F, widget.width() + 6.0F, widget.height() + 6.0F, 5.0F,
+					isSelected ? 0xCC9B7BFF : 0x40FFFFFF, 1.0F);
+
+			// Corner ticks make the bounds readable over busy backgrounds.
+			int tick = 4;
+			Render2D.rect(graphics, x - 3.0F, y - 3.0F, tick, 1.0F, accent);
+			Render2D.rect(graphics, x - 3.0F, y - 3.0F, 1.0F, tick, accent);
+			Render2D.rect(graphics, x + widget.width() + 3.0F - tick, y - 3.0F, tick, 1.0F, accent);
+			Render2D.rect(graphics, x + widget.width() + 2.0F, y - 3.0F, 1.0F, tick, accent);
+			Render2D.rect(graphics, x - 3.0F, y + widget.height() + 2.0F, tick, 1.0F, accent);
+			Render2D.rect(graphics, x - 3.0F, y + widget.height() + 3.0F - tick, 1.0F, tick, accent);
+			Render2D.rect(graphics, x + widget.width() + 3.0F - tick, y + widget.height() + 2.0F, tick, 1.0F, accent);
+			Render2D.rect(graphics, x + widget.width() + 2.0F, y + widget.height() + 3.0F - tick, 1.0F, tick, accent);
+
+			String label = widget.getName();
+			float labelWidth = mc.font.width(label) + 10.0F;
+			float labelX = x - 3.0F;
+			float labelY = y - 3.0F - 12.0F;
+			if (labelY < 2.0F) {
+				labelY = y + widget.height() + 6.0F;
+			}
+			Render2D.roundedRect(graphics, labelX, labelY, labelWidth, 12.0F, 3.0F,
+					isSelected ? 0xE09B7BFF : 0xC814121F);
+			Render2D.text(graphics, mc.font, label, labelX + 5.0F, labelY + 2.5F,
+					isSelected ? com.lumin.core.Theme.TEXT_INVERSE : com.lumin.core.Theme.TEXT_DIM, false);
 		}
 	}
+
 }
