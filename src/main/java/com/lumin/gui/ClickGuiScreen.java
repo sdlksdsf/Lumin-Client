@@ -467,14 +467,14 @@ public class ClickGuiScreen extends Screen {
 			float valueWidth = this.font.width(number.displayValue()) + 6.0F;
 			float trackWidth = Math.max(24.0F, width * 0.48F - valueWidth);
 			float trackX = right - valueWidth - trackWidth;
-			UiKit.slider(graphics, trackX, y + SETTING_ROW / 2.0F, trackWidth, number.getFraction(), accent,
+			UiKit.slider(graphics, trackX, y + SETTING_ROW / 2.0F, trackWidth, (float) number.getFraction(), accent,
 					draggingSetting == setting || hovered);
 			Render2D.textRight(graphics, this.font, number.displayValue(), right, y + 5.5F, Theme.TEXT, true);
 		} else if (setting instanceof IntSetting number) {
 			float valueWidth = this.font.width(number.displayValue()) + 6.0F;
 			float trackWidth = Math.max(24.0F, width * 0.48F - valueWidth);
 			float trackX = right - valueWidth - trackWidth;
-			UiKit.slider(graphics, trackX, y + SETTING_ROW / 2.0F, trackWidth, number.getFraction(), accent,
+			UiKit.slider(graphics, trackX, y + SETTING_ROW / 2.0F, trackWidth, (float) number.getFraction(), accent,
 					draggingSetting == setting || hovered);
 			Render2D.textRight(graphics, this.font, number.displayValue(), right, y + 5.5F, Theme.TEXT, true);
 		} else if (setting instanceof EnumSetting<?> enumSetting) {
@@ -658,7 +658,7 @@ public class ClickGuiScreen extends Screen {
 				}
 				if (setting instanceof ColorSetting color && expandedColors.contains(color)) {
 					float channelsTop = rowY2 + SETTING_ROW;
-					float channelY = mouseY - channelsTop;
+					float channelY = (float) mouseY - channelsTop;
 					int channel = (int) (channelY / 11.0F);
 					if (channel >= 0 && channel < 4 && channelY >= 0.0F) {
 						draggingColor = color;
