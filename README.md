@@ -52,7 +52,7 @@ files were written, and the project is compiled on every push by GitHub Actions.
 ./gradlew runClient      # launch a dev client (requires a JDK 25 toolchain)
 ```
 
-Installing: drop the produced `lumin-client-1.0.0.jar` into `.minecraft/mods` next to
+Installing: drop the produced `lumin-client-1.0.1.jar` into `.minecraft/mods` next to
 Fabric Loader 0.20.1+ and Fabric API 0.170.0+26.3.
 
 CI (`.github/workflows/build.yml`) builds on JDK 25, validates the Gradle wrapper, runs the
@@ -62,6 +62,28 @@ and — when a build fails — posts the javac diagnostics as a comment on the a
 failures are auditable from outside CI.
 
 ---
+
+## Nothing renders until you ask
+
+Every module — ESP, HUD widget, crosshair — starts **disabled**. Joining a world draws nothing
+until you enable a feature, and the world-overlay pass exits before touching the camera when
+nothing is enabled. The only default-on module is `Performance` (Misc), which draws nothing and
+merely owns the draw budget described below.
+
+## Performance model
+
+The renderer is cost-based rather than size-based, so a box that fills the screen costs the same
+as a small one:
+
+- a 3D box is **13** GUI fills (1 silhouette + 12 edges), a 2D box **5**, a tracer **1**;
+- gradients use ≤ 16 bands, rounded corners ≤ 12 rows, circles ≤ 24 bands — never per pixel;
+- `RenderBudget` caps the whole overlay pass (default **8 000** primitives/frame) and each
+  module is skipped once the budget is spent, so frame time cannot run away;
+- entity loops stop at **128** entities (distance-sorted), block scans run incrementally
+  (~1 200 lookups ≈ 1 ms per tick) instead of in one hitch;
+- projections, strings and sorting are cached per tick; nothing allocates per entity.
+
+`Performance` (Misc) exposes those three ceilings plus a **Low-End Mode** for very weak PCs.
 
 ## Feature overview
 
@@ -150,7 +172,7 @@ A profile is a flat JSON document:
 ```json
 {
   "schema": 1,
-  "meta": { "client": "1.0.0", "minecraft": "26.3" },
+  "meta": { "client": "1.0.1", "minecraft": "26.3" },
   "modules": {
     "Player ESP": {
       "enabled": true,

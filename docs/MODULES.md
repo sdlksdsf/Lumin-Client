@@ -140,3 +140,22 @@ that survive resolution changes, and snap to screen edges.
 Macros live in `config/lumin/macros.json`; each has a name, an optional key code and a list of
 steps: `wait:<ticks>`, `cmd:<command>`, `chat:<text>`, `toggle:<module>`, `gui`.
 Manage them with `/lumin macro list|add|remove|run`.
+
+---
+
+## Performance controls
+
+Every module ships **disabled**, so joining a world renders nothing at all until you enable
+something. The single exception is the `Performance` module (Misc), which is on by default but
+never draws anything — it only owns the renderer's ceilings.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Frame Budget | 8 000 | overlay primitives allowed per frame; the rest of the pass is skipped |
+| Entity Cap | 128 | entities each ESP module may consider per frame (nearest win) |
+| Scan Slice | 1 200 | block lookups per tick while Block ESP walks its grid (~1 ms) |
+| Low-End Mode | off | clamps the three values above to 3 000 / 48 / 600 |
+
+Each shape has a fixed draw cost, independent of how big it is on screen: a 3D box is 13 fills,
+a 2D box 5, a tracer 1. If a machine still struggles, enable `Performance` and turn on
+**Low-End Mode** first, then reduce **Range** on the ESP modules you use.

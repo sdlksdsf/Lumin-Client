@@ -100,29 +100,52 @@ volatile between snapshots. Lumin instead:
 3. rasterises with `GuiGraphicsExtractor#fill` through `render/Render2D`.
 
 Because the overlays are registered as vanilla HUD elements, they automatically respect F1,
-the debug screen, spectator mode and every other visibility rule — and a snapshot that
-reshuffles the 3D pipeline cannot break ESP.
+the debug screen, spectator mode, the pause menu (ESC) and every other visibility rule — opening
+ESC or any client screen stops all overlay drawing, and `/lumin panic` disables every module so
+the screen is blank again.
 
 ### 4.2 Depth and geometry
 
-- 3D boxes: 8 projected corners, 6 faces, painter-sorted far→near by mean depth, each face
-  scanline-rasterised with a translucent fill and outlined edges. Faces crossing the near
-  plane are skipped rather than clipped.
-- 2D boxes: axis-aligned silhouette of the projected AABB.
-- Tracers/lines: segment rasteriser that clips one-ended-behind-camera segments at the near
-  plane.
+Draw calls are the scarce resource: every primitive costs a GUI fill, so the rasteriser is built
+around a fixed cost per shape rather than per pixel.
+
+- 3D boxes: 8 projected corners → 1 translucent silhouette fill + 12 edge quads (**13
+  primitives**, independent of on-screen size). Edges are drawn only when both endpoints are in
+  front of the camera; a box half behind the near plane degrades instead of producing garbage.
+- 2D boxes: axis-aligned silhouette of the projected AABB (5 primitives).
+- Glow: 3 fading rings (≤ 14 primitives) instead of a per-pixel blur.
+- Tracers/lines: one rotated quad per line (1 primitive), with one-ended-behind-camera segments
+  clipped at the near plane.
+- Skeleton: 8 lines + 1 dot per player, built from primitives (no `Vec3` allocation).
+- Off-screen arrows: direction clamped to a radius around the screen centre.
 - Skeletons: joint chain derived from the entity's bounding box, yaw and height
   (head → neck → hips, shoulders → hands, hips → knees → feet).
 - Off-screen arrows: direction clamped to a radius around the screen centre.
 
 ### 4.3 Performance
 
-- Projection buffers (`EspRenderer.POINTS`) are reused; nothing is allocated per entity.
-- Storage ESP scans loaded **chunk block entities** (cheap, exact) on a 500 ms timer.
-- Block ESP uses a budgeted ray-free grid scan (≤ 4000 hits, 1.2 s timer, radius ≤ 24).
-- Range checks are squared-distance comparisons; box colour objects are primitives.
-- HUD widget renderers never allocate lists per frame except the module list, which sorts a
-  small copy for stable ordering.
+Four independent brakes, so no single feature can stall a frame:
+
+1. **Enabled gate.** `HudManager` iterates world overlays but skips any whose `Module` is not
+   enabled, and returns before even snapshotting the camera when nothing is on. A disabled
+   feature costs one boolean test per frame, so a fresh world join renders nothing.
+2. **Per-frame budget.** `render/RenderBudget` is reset at the start of every overlay pass and
+   charges each primitive. When the budget (default 8 000, tunable down to 1 000) is spent, the
+   remaining overlays are skipped for that frame instead of dropping frames.
+3. **Entity cap.** Each ESP module considers at most `RenderBudget.getEntityCap()` (default 128)
+   entities per frame, and lists are distance-sorted so the nearest things are what survive.
+4. **Incremental scans.** Block ESP walks a precomputed grid cursor, performing at most
+   `RenderBudget.getScanSlice()` block lookups (~1 ms) per tick, publishing a distance-sorted
+   capped list only when a slice completes. Storage ESP reads loaded **chunk block entities** on
+   a 1.5 s timer.
+
+Banding replaces per-pixel work everywhere in `Render2D`: gradients use ≤ 16 bands, rounded
+corners ≤ 12 rows, circles ≤ 24 bands, lines are a single rotated quad.
+
+Projection buffers (`EspRenderer.POINTS`, `CORNERS`, `SCREEN`) are reused; nothing is allocated
+per entity or per frame. `TargetUtil` caches its scan for the current client tick and walks
+entities without allocating, and the Module List / Coordinates widgets rebuild their strings and
+sorting on tick rather than per frame.
 
 ### 4.4 GUI layer
 
