@@ -1,60 +1,56 @@
 package com.lumin.utils;
 
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Block classification tables for storage, ore and crystal related ESP.
+ * Block classification by registry id.
+ *
+ * <p>Working from registry ids (instead of a pile of {@code Blocks.*} constants)
+ * keeps the tables stable across renamed or merged blocks and stays correct on
+ * non-english clients.</p>
  */
 public final class BlockUtil {
+	private static final Map<Block, String> ID_CACHE = new HashMap<>();
+
 	private BlockUtil() {
 	}
 
-	private static final Block[] STORAGE = {
-			Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.BARREL, Blocks.ENDER_CHEST,
-			Blocks.SHULKER_BOX, Blocks.WHITE_SHULKER_BOX, Blocks.ORANGE_SHULKER_BOX,
-			Blocks.MAGENTA_SHULKER_BOX, Blocks.LIGHT_BLUE_SHULKER_BOX, Blocks.YELLOW_SHULKER_BOX,
-			Blocks.LIME_SHULKER_BOX, Blocks.PINK_SHULKER_BOX, Blocks.GRAY_SHULKER_BOX,
-			Blocks.LIGHT_GRAY_SHULKER_BOX, Blocks.CYAN_SHULKER_BOX, Blocks.PURPLE_SHULKER_BOX,
-			Blocks.BLUE_SHULKER_BOX, Blocks.BROWN_SHULKER_BOX, Blocks.GREEN_SHULKER_BOX,
-			Blocks.RED_SHULKER_BOX, Blocks.BLACK_SHULKER_BOX,
-			Blocks.HOPPER, Blocks.DISPENSER, Blocks.DROPPER, Blocks.FURNACE,
-			Blocks.BLAST_FURNACE, Blocks.SMOKER, Blocks.BREWING_STAND
-	};
+	public static String id(BlockState state) {
+		Block block = state.getBlock();
+		return ID_CACHE.computeIfAbsent(block, value -> BuiltInRegistries.BLOCK.getKey(value).getPath());
+	}
 
-	private static final Block[] ORES = {
-			Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE,
-			Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE,
-			Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE,
-			Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE,
-			Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE,
-			Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE,
-			Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE,
-			Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE,
-			Blocks.ANCIENT_DEBRIS, Blocks.NETHER_QUARTZ_ORE, Blocks.NETHER_GOLD_ORE
-	};
-
-	public static boolean isStorage(BlockState state) {
-		for (Block block : STORAGE) {
-			if (state.is(block)) {
+	private static boolean isAny(String id, String... candidates) {
+		for (String candidate : candidates) {
+			if (id.equals(candidate)) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	public static boolean isStorage(BlockState state) {
+		String id = id(state);
+		if (id.endsWith("shulker_box") || id.endsWith("_shulker_box")) {
+			return true;
+		}
+		return isAny(id, "chest", "trapped_chest", "ender_chest", "barrel", "hopper", "dispenser",
+				"dropper", "furnace", "blast_furnace", "smoker", "brewing_stand");
 	}
 
 	public static boolean isOre(BlockState state) {
-		for (Block block : ORES) {
-			if (state.is(block)) {
-				return true;
-			}
-		}
-		return false;
+		String id = id(state);
+		return id.endsWith("_ore") || id.equals("ancient_debris");
 	}
 
 	public static boolean isCrystalBase(BlockState state) {
-		return state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK);
+		String id = id(state);
+		return id.equals("obsidian") || id.equals("bedrock");
 	}
 
 	public static String storageName(BlockState state) {
@@ -62,14 +58,18 @@ public final class BlockUtil {
 	}
 
 	public static int storageColor(BlockState state) {
-		if (state.is(Blocks.ENDER_CHEST)) {
+		String id = id(state);
+		if (id.equals("ender_chest")) {
 			return 0xFF9B7BFF;
 		}
-		if (state.is(Blocks.BARREL)) {
+		if (id.equals("barrel")) {
 			return 0xFFD9A066;
 		}
-		if (state.is(Blocks.SHULKER_BOX)) {
+		if (id.contains("shulker_box")) {
 			return 0xFFEF7DD8;
+		}
+		if (id.equals("hopper") || id.equals("dispenser") || id.equals("dropper")) {
+			return 0xFFB8C0CC;
 		}
 		return 0xFFFFC46B;
 	}

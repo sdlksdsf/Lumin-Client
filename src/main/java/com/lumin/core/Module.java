@@ -106,18 +106,18 @@ public abstract class Module {
 	}
 
 	public int getKeyCode() {
-		return keyMapping == null ? UNBOUND : keyMapping.getKey().getValue();
+		return keyMapping == null ? UNBOUND : keyMapping.key.getValue();
 	}
 
 	public void setKeyCode(int keyCode) {
 		if (keyMapping != null) {
-			keyMapping.setKey(Input.key(keyCode));
+			keyMapping.key = Input.key(keyCode);
 		}
 	}
 
 	public void clearKeyCode() {
 		if (keyMapping != null) {
-			keyMapping.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+			keyMapping.key = com.mojang.blaze3d.platform.InputConstants.UNKNOWN;
 		}
 	}
 

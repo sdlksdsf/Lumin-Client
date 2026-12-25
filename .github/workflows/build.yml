@@ -39,7 +39,7 @@ jobs:
             echo "Run: ${GITHUB_RUN_ID} | Commit: \`${GITHUB_SHA}\`"
             echo ""
             echo '```'
-            grep -E "error:|error;|FAILED|Execution failed|Caused by|BUILD FAILED|What went wrong|> " build.log | head -n 150
+            grep -E -A3 "error:" build.log | head -n 400
             echo '```'
           } > report.md
           gh api "repos/${GITHUB_REPOSITORY}/issues/1/comments" -F body=@report.md > /dev/null

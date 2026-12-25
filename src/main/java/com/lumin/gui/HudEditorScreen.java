@@ -56,7 +56,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mouseX = GuiInput.mouseX(event);
 		double mouseY = GuiInput.mouseY(event);
 		HudModule hit = HudManager.get().hitTest(mouseX, mouseY, this.width, this.height);
@@ -72,7 +72,7 @@ public class HudEditorScreen extends Screen {
 			grabOffsetY = mouseY - y;
 			return true;
 		}
-		return super.mouseClicked(event);
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	@Override

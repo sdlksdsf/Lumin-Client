@@ -46,9 +46,7 @@ public class AutoClicker extends Module {
 			release();
 			return;
 		}
-		if (weaponOnly.getValue() && !mc.player.getMainHandItem().isEmpty()
-				&& !(mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem)
-				&& !(mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.AxeItem)) {
+		if (weaponOnly.getValue() && !isWeapon(mc.player.getMainHandItem())) {
 			release();
 			return;
 		}
@@ -72,6 +70,14 @@ public class AutoClicker extends Module {
 
 		mc.options.keyAttack.setDown(true);
 		pressing = true;
+	}
+
+	private boolean isWeapon(net.minecraft.world.item.ItemStack stack) {
+		if (stack.isEmpty()) {
+			return false;
+		}
+		String name = stack.getHoverName().getString().toLowerCase();
+		return name.contains("sword") || name.contains("axe") || name.contains("trident") || name.contains("mace");
 	}
 
 	private void release() {

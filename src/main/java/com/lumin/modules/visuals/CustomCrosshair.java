@@ -60,7 +60,7 @@ public class CustomCrosshair extends HudModule {
 
 	@Override
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
-		if (mc.options.hideGui || mc.gui == null) {
+		if (mc.gui == null) {
 			return;
 		}
 		// Vanilla hides the crosshair in third person / when a screen is open.

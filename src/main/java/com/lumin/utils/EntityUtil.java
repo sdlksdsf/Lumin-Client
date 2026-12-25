@@ -37,7 +37,7 @@ public final class EntityUtil {
 		if (!(entity instanceof Player player)) {
 			return false;
 		}
-		return com.lumin.core.FriendManager.get().isFriend(player.getUUID(), player.getGameProfile().getName());
+		return com.lumin.core.FriendManager.get().isFriend(player.getUUID(), player.getName().getString());
 	}
 
 	public static String displayName(Entity entity) {

@@ -361,7 +361,7 @@ public class ClickGuiScreen extends Screen {
 	// Input
 	// ------------------------------------------------------------------
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mouseX = GuiInput.mouseX(event);
 		double mouseY = GuiInput.mouseY(event);
 		int x0 = panelX();
@@ -450,7 +450,7 @@ public class ClickGuiScreen extends Screen {
 			com.lumin.utils.Notifications.info("Config reloaded");
 			return true;
 		}
-		return super.mouseClicked(event);
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	private void handleSettingClick(Setting<?> setting, double mouseX, float x, float width, boolean rightClick) {

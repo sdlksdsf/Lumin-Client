@@ -6,7 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandSource;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -37,7 +37,7 @@ public final class CommandManager {
 
 	public void register() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {
-			LiteralArgumentBuilder<ClientCommandSource> root = ClientCommands.literal("lumin")
+			LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("lumin")
 					.executes(context -> help(context.getSource()))
 					.then(ClientCommands.literal("toggle")
 							.then(ClientCommands.argument("module", StringArgumentType.greedyString())
@@ -150,7 +150,7 @@ public final class CommandManager {
 		});
 	}
 
-	private static int help(ClientCommandSource source) {
+	private static int help(FabricClientCommandSource source) {
 		feedback(source, "Lumin " + LuminClient.VERSION + " for Minecraft " + LuminClient.MINECRAFT_TARGET);
 		feedback(source, "/lumin toggle <module>, list [category], gui, hud, panic");
 		feedback(source, "/lumin config save|reload|reset|profiles|load <profile>");
@@ -158,7 +158,7 @@ public final class CommandManager {
 		return 1;
 	}
 
-	private static int toggle(ClientCommandSource source, String name) {
+	private static int toggle(FabricClientCommandSource source, String name) {
 		Module module = ModuleManager.get().byName(name.trim()).orElse(null);
 		if (module == null) {
 			error(source, "Unknown module: " + name);
@@ -169,7 +169,7 @@ public final class CommandManager {
 		return 1;
 	}
 
-	private static int list(ClientCommandSource source, String categoryName) {
+	private static int list(FabricClientCommandSource source, String categoryName) {
 		if (categoryName != null) {
 			Category category;
 			try {
@@ -191,7 +191,7 @@ public final class CommandManager {
 		return 1;
 	}
 
-	private static int panic(ClientCommandSource source) {
+	private static int panic(FabricClientCommandSource source) {
 		int disabled = 0;
 		for (Module module : ModuleManager.get().getModules()) {
 			if (module.isEnabled()) {
@@ -203,12 +203,12 @@ public final class CommandManager {
 		return 1;
 	}
 
-	private static void feedback(ClientCommandSource source, String message) {
+	private static void feedback(FabricClientCommandSource source, String message) {
 		source.sendFeedback(Component.literal("[Lumin] ").withStyle(ChatFormatting.LIGHT_PURPLE)
 				.copy().append(Component.literal(message).withStyle(ChatFormatting.GRAY)));
 	}
 
-	private static void error(ClientCommandSource source, String message) {
+	private static void error(FabricClientCommandSource source, String message) {
 		source.sendError(Component.literal(message));
 	}
 }

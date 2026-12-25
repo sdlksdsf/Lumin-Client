@@ -114,9 +114,6 @@ public final class HudManager {
 		if (mc.player == null || !LuminClient.isInitialised()) {
 			return;
 		}
-		if (mc.options.hideGui) {
-			return;
-		}
 		int width = graphics.guiWidth();
 		int height = graphics.guiHeight();
 

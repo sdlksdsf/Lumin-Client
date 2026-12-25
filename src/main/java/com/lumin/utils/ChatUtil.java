@@ -38,7 +38,7 @@ public final class ChatUtil {
 	public static void send(Component component) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
-			mc.player.displayClientMessage(component, false);
+			mc.gui.getChat().addMessage(component);
 		}
 	}
 }

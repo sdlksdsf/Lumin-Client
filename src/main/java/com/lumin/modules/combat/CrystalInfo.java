@@ -63,7 +63,7 @@ public class CrystalInfo extends Module implements WorldOverlay {
 			for (int dz = -radius; dz <= radius; dz++) {
 				for (int dy = -4; dy <= 3; dy++) {
 					BlockPos pos = origin.offset(dx, dy, dz);
-					if (!mc.level.getBlockState(pos).isAir() && !mc.level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.FIRE)) {
+					if (!mc.level.getBlockState(pos).isAir()) {
 						continue;
 					}
 					BlockPos below = pos.below();

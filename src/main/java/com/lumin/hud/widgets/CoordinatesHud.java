@@ -30,7 +30,7 @@ public class CoordinatesHud extends HudModule {
 		if (mc.level == null) {
 			return "";
 		}
-		String key = mc.level.dimension().location().getPath();
+		String key = mc.level.dimension().identifier().getPath();
 		return switch (key) {
 			case "overworld" -> "Overworld";
 			case "the_nether" -> "Nether";
