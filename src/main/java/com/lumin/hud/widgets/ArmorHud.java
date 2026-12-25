@@ -34,7 +34,7 @@ public class ArmorHud extends HudModule {
 				}
 			}
 		}
-		return Math.max(78.0F, widest + 34.0F);
+		return Math.max(108.0F, widest + 70.0F);
 	}
 
 	@Override
@@ -52,8 +52,8 @@ public class ArmorHud extends HudModule {
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack stack = mc.player.getItemBySlot(slot);
 			String name = stack.isEmpty() ? "--" : stack.getHoverName().getString();
-			if (name.length() > 16) {
-				name = name.substring(0, 15) + "\u2026";
+			if (name.length() > 20) {
+				name = name.substring(0, 19) + "\u2026";
 			}
 			Render2D.text(graphics, mc.font, name, x + 6.0F, rowY, stack.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, true);
 
@@ -61,9 +61,10 @@ public class ArmorHud extends HudModule {
 				int max = stack.getMaxDamage();
 				float ratio = max <= 0 ? 0.0F : 1.0F - (stack.getDamageValue() / (float) max);
 				int color = Theme.mix(Theme.DANGER, Theme.SUCCESS, ratio);
-				Render2D.rect(graphics, x + width() - 30.0F, rowY + 2.0F, 24.0F, 4.0F, 0x60000000);
-				Render2D.rect(graphics, x + width() - 30.0F, rowY + 2.0F, 24.0F * ratio, 4.0F, color);
-				Render2D.text(graphics, mc.font, Math.round(ratio * 100) + "%", x + width() - 27.0F, rowY - 1.0F, 0xFFFFFFFF, false);
+				Render2D.roundedRect(graphics, x + width() - 32.0F, rowY + 2.5F, 26.0F, 4.0F, 2.0F, 0x66000000);
+				Render2D.roundedRect(graphics, x + width() - 32.0F, rowY + 2.5F, 26.0F * ratio, 4.0F, 2.0F, color);
+				Render2D.textRight(graphics, mc.font, Math.round(ratio * 100) + "%", x + width() - 36.0F, rowY,
+						Theme.TEXT_DIM, false);
 			}
 			rowY += 12.0F;
 		}
