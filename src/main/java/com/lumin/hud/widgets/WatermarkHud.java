@@ -6,6 +6,7 @@ import com.lumin.LuminClient;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -29,8 +30,7 @@ public class WatermarkHud extends HudModule {
 
 	@Override
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
-		Render2D.roundedRect(graphics, x, y, 2.0F, height(), 1.0F, Theme.ACCENT);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.ACCENT);
 		Render2D.gradientText(graphics, mc.font, "LUMIN", x + 6.0F, y + 4.0F, Theme.ACCENT, Theme.CYAN, true);
 		Render2D.textRight(graphics, mc.font, LuminClient.VERSION, x + width() - 5.0F, y + 4.0F, Theme.TEXT_MUTED, false);
 	}

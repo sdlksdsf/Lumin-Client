@@ -7,6 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -46,8 +47,7 @@ public class ArmorHud extends HudModule {
 		if (mc.player == null) {
 			return;
 		}
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
-		Render2D.roundedRect(graphics, x, y, 2.0F, height(), 1.0F, Theme.ACCENT);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.CYAN);
 		float rowY = y + 2.0F;
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack stack = mc.player.getItemBySlot(slot);

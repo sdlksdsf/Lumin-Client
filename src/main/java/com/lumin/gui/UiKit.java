@@ -51,6 +51,13 @@ public final class UiKit {
 		Render2D.fadeV(graphics, x, y + height - 8.0F, width, 8.0F, 0x00FFFFFF, Theme.withAlpha(baseColor, 0.95F));
 	}
 
+	/** Standard HUD widget surface: glass card, glowing accent edge, hairline. */
+	public static void hudPanel(GuiGraphicsExtractor graphics, float x, float y, float width, float height, int accent) {
+		Render2D.roundedRect(graphics, x, y, width, height, 5.0F, Theme.PANEL);
+		Render2D.roundedOutline(graphics, x, y, width, height, 5.0F, Theme.withAlpha(accent, 0.28F), 1.0F);
+		Render2D.glowBar(graphics, x + 1.5F, y + 3.0F, 2.0F, Math.max(4.0F, height - 6.0F), accent);
+	}
+
 	// ------------------------------------------------------------------
 	// Controls
 	// ------------------------------------------------------------------

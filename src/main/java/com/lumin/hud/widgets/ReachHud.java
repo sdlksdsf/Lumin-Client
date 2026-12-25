@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 import com.lumin.utils.TargetUtil;
 
@@ -41,7 +42,7 @@ public class ReachHud extends HudModule {
 		}
 		double distance = TargetUtil.distanceTo(target);
 		int color = distance <= 3.0D ? Theme.SUCCESS : distance <= 4.5D ? Theme.WARNING : Theme.DANGER;
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.WARNING);
 		Render2D.text(graphics, mc.font, "REACH", x + 6.0F, y + 4.0F, Theme.TEXT_DIM, true);
 		Render2D.textRight(graphics, mc.font, String.format("%.2f", distance), x + width() - 5.0F, y + 4.0F, color, true);
 	}

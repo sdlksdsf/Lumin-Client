@@ -87,10 +87,14 @@ public class ModuleListHud extends HudModule {
 			float rowWidth = mc.font.width(label) + 9.0F;
 			float rowX = x + (width - rowWidth) + slide;
 
-			Render2D.roundedRect(graphics, rowX, rowY, rowWidth, 9.5F, 2.0F, Render2D.scaleAlpha(Theme.PANEL, progress * 0.92F));
-			Render2D.roundedRect(graphics, rowX + rowWidth - 1.6F, rowY + 1.0F, 1.6F, 7.5F, 0.8F,
-					Render2D.scaleAlpha(module.getCategory().getAccentColor(), progress));
-			Render2D.text(graphics, mc.font, label, rowX + 4.0F, rowY + 1.5F,
+			int accent = module.getCategory().getAccentColor();
+			Render2D.roundedRect(graphics, rowX, rowY, rowWidth, 10.0F, 3.0F,
+					Render2D.scaleAlpha(Theme.mix(Theme.PANEL, accent, 0.12F), progress * 0.94F));
+			Render2D.roundedOutline(graphics, rowX, rowY, rowWidth, 10.0F, 3.0F,
+					Render2D.scaleAlpha(accent, progress * 0.35F), 1.0F);
+			Render2D.glowBar(graphics, rowX + rowWidth - 2.4F, rowY + 2.0F, 1.6F, 6.0F,
+					Render2D.scaleAlpha(accent, progress));
+			Render2D.text(graphics, mc.font, label, rowX + 4.5F, rowY + 1.5F,
 					Render2D.scaleAlpha(Theme.TEXT, progress), true);
 			rowY += 10.0F;
 		}

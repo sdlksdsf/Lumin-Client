@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -77,8 +78,7 @@ public class CoordinatesHud extends HudModule {
 
 	@Override
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
-		Render2D.roundedRect(graphics, x, y, 2.0F, height(), 1.0F, Theme.CYAN);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.CYAN);
 		Render2D.text(graphics, mc.font, text(), x + 6.0F, y + 3.0F, Theme.TEXT, true);
 		Render2D.text(graphics, mc.font, cachedSub, x + 6.0F, y + 12.5F, Theme.TEXT_MUTED, false);
 	}

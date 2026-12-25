@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -34,7 +35,7 @@ public class CompassHud extends HudModule {
 
 	@Override
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.CYAN);
 		float yaw = yaw();
 		float center = x + width() / 2.0F;
 		Render2D.rect(graphics, center - 0.5F, y + 1.0F, 1.0F, 6.0F, Theme.ACCENT);

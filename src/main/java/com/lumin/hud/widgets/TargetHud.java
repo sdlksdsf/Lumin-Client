@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 import com.lumin.utils.EntityUtil;
 import com.lumin.utils.TargetUtil;
@@ -40,8 +41,7 @@ public class TargetHud extends HudModule {
 		if (target == null) {
 			return;
 		}
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
-		Render2D.roundedRect(graphics, x, y, 2.0F, height(), 1.0F, Theme.DANGER);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.DANGER);
 
 		String name = EntityUtil.displayName(target);
 		Render2D.text(graphics, mc.font, name, x + 6.0F, y + 3.0F, Theme.TEXT, true);

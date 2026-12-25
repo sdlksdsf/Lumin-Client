@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -52,8 +53,7 @@ public class StatsHud extends HudModule {
 
 	@Override
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
-		Render2D.roundedRect(graphics, x, y, 2.0F, height(), 1.0F, Theme.SUCCESS);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.ACCENT);
 		Render2D.text(graphics, mc.font, line(), x + 6.0F, y + 3.5F, Theme.TEXT_DIM, true);
 	}
 }

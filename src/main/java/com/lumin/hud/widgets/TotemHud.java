@@ -7,6 +7,7 @@ import net.minecraft.world.item.Items;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -51,7 +52,7 @@ public class TotemHud extends HudModule {
 	public void render(GuiGraphicsExtractor graphics, float x, float y, float delta) {
 		int count = totems();
 		int color = count > 0 ? Theme.SUCCESS : Theme.DANGER;
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.WARNING);
 		Render2D.circle(graphics, x + 8.0F, y + 7.5F, 3.5F, color);
 		Render2D.text(graphics, mc.font, "TOTEM", x + 14.0F, y + 4.0F, Theme.TEXT_DIM, true);
 		Render2D.textRight(graphics, mc.font, String.valueOf(count), x + width() - 5.0F, y + 4.0F, color, true);

@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import com.lumin.core.Category;
 import com.lumin.core.Theme;
 import com.lumin.hud.HudModule;
+import com.lumin.gui.UiKit;
 import com.lumin.render.Render2D;
 
 /**
@@ -38,7 +39,7 @@ public class VelocityHud extends HudModule {
 		float ratio = (float) Math.min(1.0D, horizontal / 0.65D);
 		int color = Theme.mix(Theme.CYAN, Theme.DANGER, ratio);
 
-		Render2D.roundedRect(graphics, x, y, width(), height(), 4.0F, Theme.PANEL);
+		UiKit.hudPanel(graphics, x, y, width(), height(), Theme.CYAN);
 		Render2D.text(graphics, mc.font, "VEL", x + 6.0F, y + 3.0F, Theme.TEXT_MUTED, true);
 		Render2D.text(graphics, mc.font, String.format("%.2f b/t", horizontal), x + 24.0F, y + 3.0F, color, true);
 		Render2D.rect(graphics, x + 6.0F, y + 13.0F, width() - 12.0F, 4.0F, 0x50000000);
