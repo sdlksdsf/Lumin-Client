@@ -1,7 +1,6 @@
 package com.lumin.core;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.Minecraft;
 
 /**
  * Raw keyboard polling and key-code formatting.
@@ -15,8 +14,7 @@ public final class Input {
 			return false;
 		}
 		try {
-			Minecraft mc = Minecraft.getInstance();
-			return InputConstants.isKeyDown(mc.getWindow(), keyCode);
+			return InputConstants.isKeyDown(keyCode);
 		} catch (Throwable throwable) {
 			return false;
 		}
