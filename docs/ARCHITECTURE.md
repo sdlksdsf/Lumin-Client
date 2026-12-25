@@ -149,20 +149,53 @@ sorting on tick rather than per frame.
 
 ### 4.4 GUI layer
 
-`gui/ClickGuiScreen` is a hand-drawn `Screen`:
+The interface is a small design system rather than a set of ad-hoc screens.
 
-- category rail → module list → contextual settings inspector, with hover states, toggle pills,
-  draggable sliders, enum cycling (left/right click), expandable ARGB channel sliders and a
-  key-capture bind row;
-- scroll-wheel support per column, arrow-key fallback;
-- footer actions: HUD editor, save, reload;
-- saving on close.
+**Tokens.** `core/Theme` groups colours by role — brand (`ACCENT`, `CYAN`), state
+(`SUCCESS`/`WARNING`/`DANGER`), surfaces (`PANEL_GLASS`, `PANEL_DEEP`, `ROW`, `ROW_HOVER`,
+`ROW_ACTIVE`), strokes (`OUTLINE`, `DIVIDER`), shadows and a three-step text hierarchy. Every
+screen and HUD widget reads from it, so a palette change restyles the whole client.
 
-`gui/HudEditorScreen` draws the alignment grid and outlines every repositionable widget,
-supports drag, arrow-key nudging, edge snapping and right-click hiding.
+**Primitives.** `render/Render2D` adds `shadow` (stacked soft layers), `glass` (gradient body +
+hairline + outline), `hairline`, `glowBar`, `fadeV` and banded gradients/corners/circles.
 
-`gui/GuiInput` isolates the accessors of `KeyEvent`/`MouseButtonEvent` so a future input
-refactor only touches one file.
+**Components.** `gui/UiKit` composes those primitives into window, card, toggle, slider, button,
+chip, search field, wrapped tooltip and HUD-panel helpers, plus text metrics (`ellipsize`,
+`wrap`) and `inside`. `gui/Glyphs` draws the six category icons procedurally from fills, so there
+is no texture atlas to ship or bind.
+
+**Click GUI (`ClickGuiScreen`).**
+
+```
++-----------------------------------------------------------------+
+|  ◆ LUMIN            [ ⌕ Search modules ]              v1.0.2 x  |
++---------+-----------------------+-------------------------------+
+|  Combat |  COMBAT        4      |  Player ESP          [ o  ]   |
+|  Visual |  Auto Clicker         |  Boxes, health, gear…         |
+|  ESP    |  Player ESP     [ o ] |  --------------------------   |
+|  HUD    |  Totem Manager        |  Keybind            [ B ]     |
+|  Macros |                       |  Mode               [ 3D ]    |
+|  Misc   |                       |  Range      -------o------ 64 |
++---------+-----------------------+-------------------------------+
+| profile: default      Panic  HUD  Save  Reload      3 enabled  |
++-----------------------------------------------------------------+
+```
+
+- brand header with gradient wordmark, live version, global search and a close button;
+- category rail with glyphs, per-category enabled counts and an active glow bar;
+- module rows with state dot, inline toggle, info chip and keybind; hovering shows the module
+  description as a tooltip;
+- inspector with a large toggle, wrapped description, keybind capture row and typed setting rows
+  (toggle, slider, enum chip, colour swatch with four gradient RGBA channels, inline string
+  editor with caret);
+- footer with profile cycling, Panic (disable everything), HUD editor, Save and Reload;
+- opening animation (eased scale + fade), ambient accent/cyan backdrop wash, shadows and
+  hover states; search and tooltip text are re-wrapped only while the screen is open.
+
+**HUD editor (`HudEditorScreen`).** 24 px guide grid with heavier 120 px lines, safe-margin
+guides, glass chips with corner ticks around every widget, centre snap guides while dragging,
+live pixel/anchor readout, arrow-key nudging (Shift = 5 px), right-click hide, `R` reset and a
+toolbar with Save / Reset / Done.
 
 ---
 

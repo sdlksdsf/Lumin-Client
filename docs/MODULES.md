@@ -143,6 +143,22 @@ Manage them with `/lumin macro list|add|remove|run`.
 
 ---
 
+## Using the menu
+
+`Right Shift` opens the click GUI.
+
+- **Rail (left)** - categories, each with a glyph and the number of enabled modules.
+- **Module list (middle)** - click a row to select it, click the toggle (or right-click the row)
+  to enable/disable, hover for its description.
+- **Search (header)** - filters every category at once; clear it or pick a category to go back.
+- **Inspector (right)** - enable toggle, keybind capture (`press a key…`, `Esc` unbinds),
+  and that module's settings: toggles, sliders, enum chips (right-click cycles backwards),
+  colour swatches (click to expand R/G/B/A gradient sliders) and inline text fields.
+- **Footer** - cycle profiles, **Panic** (disable everything), HUD editor, **Save**, **Reload**.
+
+`Right Alt` opens the HUD editor: drag widgets, nudge with the arrow keys (Shift = 5 px),
+right-click to hide one, `R` to reset the layout, and use the toolbar to Save or finish.
+
 ## Performance controls
 
 Every module ships **disabled**, so joining a world renders nothing at all until you enable

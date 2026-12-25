@@ -52,7 +52,7 @@ files were written, and the project is compiled on every push by GitHub Actions.
 ./gradlew runClient      # launch a dev client (requires a JDK 25 toolchain)
 ```
 
-Installing: drop the produced `lumin-client-1.0.1.jar` into `.minecraft/mods` next to
+Installing: drop the produced `lumin-client-1.0.2.jar` into `.minecraft/mods` next to
 Fabric Loader 0.20.1+ and Fabric API 0.170.0+26.3.
 
 CI (`.github/workflows/build.yml`) builds on JDK 25, validates the Gradle wrapper, runs the
@@ -84,6 +84,35 @@ as a small one:
 - projections, strings and sorting are cached per tick; nothing allocates per entity.
 
 `Performance` (Misc) exposes those three ceilings plus a **Low-End Mode** for very weak PCs.
+
+## Interface
+
+The client ships one design system used by every surface (GUI, HUD widgets, editor, toasts):
+
+- **Click GUI** (`Right Shift`): gradient brand header with global module search, category rail
+  with glyphs and enabled counts, module list with inline toggles / info chips / keybinds,
+  inspector with tooltips and typed controls (toggles, sliders, enum chips, RGBA gradient colour
+  channels, inline text editing), and a footer with profile switching, **Panic**, HUD editor,
+  Save and Reload.
+- **HUD editor** (`Right Alt`): guide grid with safe margins, glass chips and corner ticks around
+  every widget, centre snap guides, live position readout, arrow nudging (Shift = 5 px),
+  right-click hide, `R` to reset.
+- **Widgets**: glass panels with a glowing accent edge, category-tinted array list rows that
+  slide in, gradient wordmark, animated health/durability bars.
+- **Toasts**: shadowed glass cards with a state dot, subtitle and a lifetime bar.
+
+Everything is drawn from cheap primitives (rounded rects, banded gradients, single-quad lines)
+and respects the same draw budget as ESP.
+
+## Feature checklist
+
+| Area | Included |
+|---|---|
+| ESP | 2D/3D boxes, fill, glow, names, distance, health bars, gear, skeletons, storage / entity / item / block ESP, tracers, off-screen arrows, per-type filters, render distance |
+| Combat | Aim assist (private/authorised use, off by default), crystal PvP info + break preview, totem tracking, auto clicker with CPS, hit timing, velocity, reach HUD, target HUD, armour durability, inventory management |
+| Visuals | Fullbright, zoom, custom crosshair, trajectory prediction |
+| HUD | Watermark, module list, stats, coordinates, compass, keystrokes, armour, totems, target, reach, velocity, hit timing |
+| System | Independent module manager, keybinds, `/lumin` commands, JSON config + profiles, macros, event bus, per-frame render budget, notifications, error isolation |
 
 ## Feature overview
 
@@ -172,7 +201,7 @@ A profile is a flat JSON document:
 ```json
 {
   "schema": 1,
-  "meta": { "client": "1.0.1", "minecraft": "26.3" },
+  "meta": { "client": "1.0.2", "minecraft": "26.3" },
   "modules": {
     "Player ESP": {
       "enabled": true,
