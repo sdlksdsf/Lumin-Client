@@ -17,6 +17,8 @@ Shared by every ESP module (`EspModule`):
 | Fill | ARGB | module-specific | box fill colour |
 | Outline | ARGB | module-specific | outline + label colour |
 | Thickness | 0.5–4 px | **1.5 px** | outline thickness |
+| Glow | bool | **off** | soft halo behind the box |
+| Glow Spread | 1–8 px | **3 px** | halo radius (conditional) |
 | Tracers | bool | **off** | draw a line to the target |
 | Tracer Origin | enum | **BOTTOM** | `CROSSHAIR` or `BOTTOM` (conditional) |
 | Tracer Colour | ARGB | = outline | (conditional) |
@@ -29,7 +31,9 @@ armour summary, optional joint skeleton, colour-coded friends.
 
 ### Entity ESP
 Fill `0x30FF9F43`, outline `0xFFFF9F43`. Adds **Hostiles** (on), **Passives** (off),
-**Names** (on), **Health** (on).
+**Names** (on), **Health** (on) and **Filter** — a comma separated name whitelist
+(e.g. `zombie, skeleton`, blank = everything). Editable in the GUI: click the row and type;
+`Enter` commits, `Esc` cancels, `Backspace` edits.
 
 ### Item ESP
 Fill `0x30FFD166`, outline `0xFFFFD166`. Adds **Labels** (on), **Valuable Only** (off —
@@ -91,7 +95,8 @@ released automatically on disable or when a screen opens.
 
 ### Crystal Info
 Range **12 m**, **Crystals** (on), **Placement Spots** (on), **Danger Rings** (on),
-Danger Radius **6 m**. Highlights end crystals (red when within the danger radius) and every
+Danger Radius **6 m**. Crystal labels show the distance and `BREAK OK` when the crystal is
+inside vanilla survival reach. Highlights end crystals (red when within the danger radius) and every
 obsidian/bedrock position where a crystal could be placed. Strictly informational.
 
 ### Totem Manager

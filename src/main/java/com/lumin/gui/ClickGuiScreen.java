@@ -6,6 +6,7 @@ import java.util.Set;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -17,6 +18,7 @@ import com.lumin.config.settings.ColorSetting;
 import com.lumin.config.settings.DoubleSetting;
 import com.lumin.config.settings.EnumSetting;
 import com.lumin.config.settings.IntSetting;
+import com.lumin.config.settings.StringSetting;
 import com.lumin.core.Category;
 import com.lumin.core.Input;
 import com.lumin.core.Module;
@@ -47,6 +49,8 @@ public class ClickGuiScreen extends Screen {
 	private int settingScroll;
 
 	private Module listening;
+	private StringSetting editingSetting;
+	private String editBuffer = "";
 	private Setting<?> draggingSetting;
 	private ColorSetting draggingColor;
 	private int draggingChannel = -1;
@@ -303,6 +307,17 @@ public class ClickGuiScreen extends Screen {
 			if (expandedColors.contains(setting)) {
 				drawColorChannels(graphics, color, x + 4.0F, y + SETTING_ROW, width - 8.0F);
 			}
+		} else if (setting instanceof StringSetting text) {
+			boolean editing = editingSetting == text;
+			String shown = editing ? editBuffer : text.getValue();
+			if (shown.isEmpty()) {
+				shown = editing ? "" : "(empty)";
+			}
+			if (shown.length() > 24) {
+				shown = "\u2026" + shown.substring(shown.length() - 23);
+			}
+			Render2D.textRight(graphics, this.font, shown + (editing ? "|" : ""), x + width - 4.0F, y + 4.0F,
+					editing ? Theme.ACCENT : Theme.TEXT_MUTED, true);
 		} else {
 			Render2D.textRight(graphics, this.font, setting.displayValue(), x + width - 4.0F, y + 4.0F, Theme.TEXT_MUTED, false);
 		}
@@ -373,6 +388,7 @@ public class ClickGuiScreen extends Screen {
 		float rowY = bodyTop() + 6.0F;
 		for (Category value : Category.values()) {
 			if (inside(mouseX, mouseY, x0 + 6.0F, rowY, RAIL_WIDTH - 14.0F, ROW - 3.0F)) {
+				commitEdit();
 				category = value;
 				listScroll = 0;
 				settingScroll = 0;
@@ -395,6 +411,7 @@ public class ClickGuiScreen extends Screen {
 			if (inside(mouseX, mouseY, listLeft, y, LIST_WIDTH - 6.0F, ROW - 3.0F)) {
 				Module module = modules.get(index);
 				if (GuiInput.isRightClick(event)) {
+					commitEdit();
 					selected = module;
 				} else {
 					module.toggle();
@@ -476,6 +493,10 @@ public class ClickGuiScreen extends Screen {
 			if (!expandedColors.remove(color)) {
 				expandedColors.add(color);
 			}
+		} else if (setting instanceof StringSetting text) {
+			commitEdit();
+			editingSetting = text;
+			editBuffer = text.getValue();
 		}
 	}
 
@@ -538,8 +559,45 @@ public class ClickGuiScreen extends Screen {
 		return true;
 	}
 
+	private void commitEdit() {
+		if (editingSetting != null) {
+			editingSetting.setValue(editBuffer);
+			editingSetting = null;
+			editBuffer = "";
+		}
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (editingSetting != null) {
+			String typed = event.codepointAsString();
+			if (typed != null && !typed.isEmpty() && editBuffer.length() < editingSetting.getMaxLength()) {
+				editBuffer += typed;
+			}
+			return true;
+		}
+		return super.charTyped(event);
+	}
+
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (editingSetting != null) {
+			int key = GuiInput.key(event);
+			if (key == 256) {
+				editingSetting = null;
+				editBuffer = "";
+				return true;
+			}
+			if (key == 257 || key == 335) {
+				commitEdit();
+				return true;
+			}
+			if (key == 259 && !editBuffer.isEmpty()) {
+				editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
+				return true;
+			}
+			return true;
+		}
 		if (listening != null) {
 			int key = GuiInput.key(event);
 			if (key == 256) {
@@ -567,6 +625,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public void onClose() {
+		commitEdit();
 		ConfigManager.get().save();
 		super.onClose();
 	}
